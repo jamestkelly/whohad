@@ -18,7 +18,9 @@ Use fictional names, amounts and receipts in examples. Report security problems 
 
 ## Preview deployments
 
-Vercel builds the `jamestkelly/whohad` project through its GitHub integration. Open the Vercel check on a pull request to find its preview. Verify the commit matches the PR head, then check the page on a narrow screen. If the preview requires sign-in, ask a maintainer to review it. Local checks work without Vercel access.
+Vercel builds the `jamestkelly/whohad` project through its GitHub integration. Open the Vercel check on a pull request and verify that the deployment says **Preview** and matches the PR head before testing it. If the preview requires sign-in, ask a maintainer to review it. Local checks work without Vercel access.
+
+When connecting a fresh project, deploy `main` first. The initial deployment can become Production even when triggered by a feature branch.
 
 | Environment | Source | Data and access |
 | --- | --- | --- |
