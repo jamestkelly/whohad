@@ -12,6 +12,8 @@ concurrency:
 jobs:
   checks:
     name: Checks
+    env:
+      NEXT_PUBLIC_FIREBASE_EMULATORS: "1"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,8 +30,8 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps --only-shell chromium
-      - run: pnpm test:e2e
       - run: pnpm emulators
+      - run: pnpm test:e2e
       - run: pnpm test:rules
       - if: always()
         run: pnpm emulators:stop

@@ -27,6 +27,14 @@ Use Docker with Compose for Auth and Firestore work. The image includes Java and
 
 Keep the project ID `demo-whohad`. The container only mounts `firebase.json` and `firestore.rules`. Leave cloud credentials and real project IDs out of this setup. Run `pnpm emulators:reset` after changing configuration.
 
+### Private bill history
+
+With the emulators running, start `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm dev` and open [the editor](http://127.0.0.1:3000/split). Check for the local emulator notice under **Bill history** before creating a synthetic account. A reload signs you out. Signing back in restores access to saved copies while the container runs.
+
+To run the two-account browser test, stop the dev server and run `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm build` followed by `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm test:e2e`. The test creates disposable accounts and bills in the emulator. Rebuild without the flag for the default guest-only app.
+
+For a hosted deployment, enable email/password sign-in and create a Firestore database in a dedicated personal Firebase project. Publish `firestore.rules` and verify owner-only access before enabling history. Set the Firebase web app's public `NEXT_PUBLIC_FIREBASE_PROJECT_ID` and `NEXT_PUBLIC_FIREBASE_API_KEY` only in the matching Vercel environment, then rebuild. Never expose service account credentials. Keep the emulator flag unset on hosted deployments.
+
 ## Preview deployments
 
 Vercel builds the `jamestkelly/whohad` project through its GitHub integration. Open the Vercel check on a pull request and verify that the deployment says **Preview** and matches the PR head before testing it. If the preview requires sign-in, ask a maintainer to review it. Local checks work without Vercel access.

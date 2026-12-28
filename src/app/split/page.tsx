@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { dollars, type Item, reconcile } from "../../features/receipt";
+import { History } from "../../features/history";
+import { type Draft, dollars, type Item, reconcile } from "../../features/receipt";
 import { AmountInput } from "../../ui/amount-input";
 import { TextInput } from "../../ui/text-input";
 
@@ -10,6 +11,9 @@ const primary =
 const pill =
   "min-h-11 min-w-11 rounded-full border border-border px-4 text-sm font-medium hover:border-foreground aria-pressed:bg-foreground aria-pressed:text-background disabled:opacity-40";
 const heading = "text-2xl font-semibold tracking-tight";
+const historyEnabled =
+  process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" ||
+  Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
 
 function blankItem(id: number): Item {
   return { id, name: "", price: "", units: [{ id, participants: [] }] };
@@ -27,6 +31,21 @@ export default function SplitPage() {
   const result = reconcile(people, items, equal, rate, receipt);
   const summary = "summary" in result ? result.summary : undefined;
   const duplicate = people.some((person) => person.toLowerCase() === name.trim().toLowerCase());
+
+  function restore(draft?: Draft) {
+    const rows = draft?.items ?? [blankItem(0)];
+    nextId.current = rows.reduce(
+      (max, item) => item.units.reduce((n, unit) => Math.max(n, unit.id + 1), max),
+      1,
+    );
+    setItems(rows);
+    setPeople(draft?.people ?? []);
+    setName("");
+    setRate(draft?.rate ?? "");
+    setReceipt(draft?.receipt ?? "");
+    setEqual(draft?.equal ?? false);
+    setCopy(undefined);
+  }
 
   function removePerson(person: string) {
     setPeople(people.filter((p) => p !== person));
@@ -69,8 +88,13 @@ export default function SplitPage() {
       </header>
       <h1 className="mt-9 text-5xl font-semibold tracking-[-0.065em]">Split a bill</h1>
       <p className="mt-3 mb-9 text-sm text-muted-foreground">
-        This bill stays on this page. Copy the summary before leaving.
+        {historyEnabled
+          ? "Save a draft in Bill history or copy the summary before leaving."
+          : "This bill stays on this page. Copy the summary before leaving."}
       </p>
+      {historyEnabled && (
+        <History draft={{ people, items, equal, rate, receipt }} restore={restore} />
+      )}
       <div className="grid items-start gap-10 md:grid-cols-[1fr_20rem] lg:gap-16">
         <div className="min-w-0">
           <h2 className={heading}>Who’s sharing?</h2>
