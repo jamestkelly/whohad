@@ -29,9 +29,14 @@ export default function Home() {
             Split dinner by dish or divide it evenly. Everyone sees their share, right down to the
             Sunday surcharge.
           </p>
-          <ButtonLink variant="primary" href="https://github.com/users/jamestkelly/projects/5">
-            View roadmap <span aria-hidden="true">→</span>
-          </ButtonLink>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <ButtonLink variant="primary" href="/split">
+              Split a bill <span aria-hidden="true">→</span>
+            </ButtonLink>
+            <ButtonLink variant="ghost" href="https://github.com/users/jamestkelly/projects/5">
+              View roadmap <span aria-hidden="true">↗</span>
+            </ButtonLink>
+          </div>
         </div>
         <section
           aria-label="Example bill split"

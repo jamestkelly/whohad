@@ -7,6 +7,8 @@ test("the public home page exposes the roadmap by keyboard", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Who had the squid?" })).toBeVisible();
   await page.getByRole("link", { name: "GitHub" }).focus();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Split a bill" })).toBeFocused();
+  await page.keyboard.press("Tab");
   const roadmap = page.getByRole("link", { name: "View roadmap" });
   await expect(roadmap).toBeFocused();
   await expect(roadmap).toHaveAttribute("href", "https://github.com/users/jamestkelly/projects/5");

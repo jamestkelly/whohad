@@ -1,0 +1,73 @@
+import { expect, test } from "@playwright/test";
+
+test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
+
+test("split and copy a receipt without a backend", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  const start = page.getByRole("link", { name: "Split a bill" });
+  await expect(start).toBeVisible();
+  await start.tap();
+  await page.waitForLoadState("networkidle");
+  await context.setOffline(true);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  for (const name of ["Alex", "Jo"]) {
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await button("Add person").tap();
+  }
+  await page.getByLabel("Item name").fill("Squid");
+  await page.getByLabel("Unit price").fill("12.00");
+  await button("Increase quantity").tap();
+  await page.getByLabel("Surcharge (%)").fill("10");
+  await page.getByLabel("Receipt total (AUD)").fill("26.40");
+  const copy = button("Copy summary");
+  await expect(copy).toBeDisabled();
+  await page.getByRole("group", { name: "Squid 1" }).getByText("Alex").tap();
+  const second = page.getByRole("group", { name: "Squid 2" });
+  await second.getByText("Alex").tap();
+  await second.getByText("Jo").tap();
+  await expect(page.getByText("$19.80")).toBeVisible();
+  await button("Equally").tap();
+  await expect(page.getByText("$13.20")).toHaveCount(2);
+  await button("By item").tap();
+  await page.getByLabel("Receipt total (AUD)").fill("26.41");
+  await expect(copy).toBeDisabled();
+  await page.getByLabel("Receipt total (AUD)").fill("26.40");
+  await copy.tap();
+  await expect(page.getByText("Summary copied.")).toBeVisible();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain("Alex: $19.80");
+  expect(text).toContain("Jo: $6.60");
+  expect(text).toContain("Total: $26.40");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("edit items and remove assignments by keyboard in dark mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/split");
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("Sam");
+  await name.press("Enter");
+  await expect(name).toBeFocused();
+  await name.fill("sam");
+  await expect(page.getByText("Use a different name for each person.")).toBeVisible();
+  await name.fill("Kit");
+  await name.press("Enter");
+  await page.getByLabel("Item name").fill("Chips");
+  await page.getByLabel("Unit price").fill("8");
+  await page.getByRole("button", { name: "Sam", exact: true }).press("Space");
+  await page.getByRole("button", { name: "+ Add item" }).press("Enter");
+  const drink = page.getByRole("region", { name: "Item 2" });
+  await drink.getByLabel("Item name").fill("Tea");
+  await drink.getByLabel("Unit price").fill("3.5");
+  await drink.getByRole("button", { name: "Kit" }).press("Space");
+  await page.getByLabel("Receipt total (AUD)").fill("11.50");
+  const copy = page.getByRole("button", { name: "Copy summary" });
+  await expect(copy).toBeEnabled();
+  await page.getByRole("button", { name: "Remove Kit" }).press("Enter");
+  await expect(copy).toBeDisabled();
+  await expect(page.getByText("Assign every serving to at least one person.")).toBeVisible();
+  await drink.getByRole("button", { name: "Remove" }).press("Enter");
+  await page.getByLabel("Receipt total (AUD)").fill("8");
+  await expect(copy).toBeEnabled();
+});

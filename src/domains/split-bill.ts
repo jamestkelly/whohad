@@ -7,11 +7,19 @@ type Bill = {
   adjustmentBps?: number;
 };
 
-export function splitBill({ items, total, adjustmentBps = 0 }: Bill): Map<string, Money> {
-  if (!items.length) throw new RangeError("A bill needs at least one item");
+export function adjustedTotal(subtotal: Money, adjustmentBps: number): Money {
   if (!Number.isSafeInteger(adjustmentBps) || adjustmentBps < -10000) {
     throw new RangeError("Invalid adjustment in basis points");
   }
+  const minor = Number(
+    (BigInt(subtotal.minor) * (10000n + BigInt(adjustmentBps)) + 5000n) / 10000n,
+  );
+  if (!Number.isSafeInteger(minor)) throw new RangeError("Total is too large");
+  return { currency: subtotal.currency, minor };
+}
+
+export function splitBill({ items, total, adjustmentBps = 0 }: Bill): Map<string, Money> {
+  if (!items.length) throw new RangeError("A bill needs at least one item");
   const { currency } = total;
   let subtotal: Money = { currency, minor: 0 };
   const portions = new Map<string, number>();
@@ -30,11 +38,10 @@ export function splitBill({ items, total, adjustmentBps = 0 }: Bill): Map<string
   }
 
   // Round the receipt once, then give spare units to the largest fractional shares.
-  const factor = 10000n + BigInt(adjustmentBps);
-  const expected = (BigInt(subtotal.minor) * factor + 5000n) / 10000n;
-  if (!Number.isSafeInteger(total.minor) || BigInt(total.minor) !== expected) {
+  if (total.minor !== adjustedTotal(subtotal, adjustmentBps).minor) {
     throw new RangeError("Receipt total does not match the adjusted subtotal");
   }
+  const factor = 10000n + BigInt(adjustmentBps);
   let remaining = total.minor;
   const ranked = Array.from(portions, ([id, portion]) => {
     const scaled = BigInt(portion) * factor;
