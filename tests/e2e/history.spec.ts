@@ -3,6 +3,48 @@ import { expect, test } from "@playwright/test";
 test.skip(process.env.NEXT_PUBLIC_FIREBASE_EMULATORS !== "1", "Requires local Firebase emulators");
 test.use({ viewport: { width: 320, height: 720 }, hasTouch: true });
 
+test("a failed sign-in download keeps the guest draft and offers a retry", async ({ page }) => {
+  await page.goto("/split");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Item name").fill("Tea");
+  await page.route("**/_next/static/**/*.js*", (route) => route.abort());
+  await page.getByText("Bill history", { exact: true }).click();
+  await expect(page.getByText(/Could not load sign-in/)).toBeVisible();
+  await page.unroute("**/_next/static/**/*.js*");
+  await page.getByRole("button", { name: "Retry sign-in" }).click();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+  await expect(page.getByLabel("Item name")).toHaveValue("Tea");
+});
+
+test("the first visible Google button opens sign-in even on a cold load", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.goto("/split");
+  await page.waitForLoadState("networkidle");
+  const loading = Promise.withResolvers<void>();
+  const ready = Promise.withResolvers<void>();
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    loading.resolve();
+    await ready.promise;
+    await route.continue();
+  });
+  const google = page.getByRole("button", { name: "Continue with Google" });
+  try {
+    await page.getByText("Bill history", { exact: true }).click();
+    await loading.promise;
+    expect(await google.isVisible()).toBe(false);
+    await expect(page.getByText("Loading sign-in…")).toBeVisible();
+  } finally {
+    ready.resolve();
+  }
+  await google.waitFor();
+  expect(await google.isEnabled()).toBe(true);
+  const opened = page.waitForEvent("popup");
+  await google.click();
+  const popup = await opened;
+  await expect(popup).toHaveURL(/^http:\/\/127\.0\.0\.1:9099\//);
+  await popup.close();
+});
+
 test("cancel Google, then link a password account and reopen its private bill with Google", async ({
   page,
 }) => {
