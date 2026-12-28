@@ -29,7 +29,7 @@ Keep the project ID `demo-whohad`. The container only mounts `firebase.json` and
 
 ### Private bill history
 
-With the emulators running, start `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm dev` and open [the editor](http://127.0.0.1:3000/split). Check for the local emulator notice under **Bill history** before creating a synthetic account. A reload signs you out. Signing back in restores access to saved copies while the container runs.
+With the emulators running, start `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm dev` and open [the editor](http://127.0.0.1:3000/split). Check for the local emulator notice in the sign-in form before creating a synthetic account. Sessions survive reloads. Sign out under **Account** before resetting the emulator.
 
 To run the two-account browser test, stop the dev server and run `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm build` followed by `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm test:e2e`. The test creates disposable accounts and bills in the emulator. Rebuild without the flag for the default guest-only app.
 

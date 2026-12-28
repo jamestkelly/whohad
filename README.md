@@ -6,7 +6,9 @@ WhoHad is a mobile-first bill splitter. Enter a receipt, tap who shared each dis
 
 Use the Node.js LTS version in [.nvmrc](.nvmrc) and the pnpm version in [package.json](package.json). Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open [localhost:3000](http://localhost:3000). No cloud credentials are required.
 
-To keep a private copy, open **Bill history**, sign in with Google or email and password, then select **Save draft**. Each save creates a separate copy. Reopen one by selecting its name and date. If you already use a password, sign in with it first and choose **Link Google account** to keep your existing history.
+Sign in with Google or email and password to autosave bills. If you already started a guest bill, choose **Save this bill to my account**. Open **My bills** to resume a split, or bookmark its private `/split?bill=…` address. **Save as copy** starts a separate bill without a guest link. Wait for **Saved** before leaving. Offline edits stay in the open tab and retry when you reconnect.
+
+You stay signed in on this device. Use **Account** to sign out, edit your display name or link Google to an existing password account.
 
 If your browser blocks the Google pop-up, choose **Continue in this tab**. WhoHad temporarily stores your draft in that tab and restores it when you return. Save the draft after signing in to keep it in history.
 
@@ -16,7 +18,7 @@ Choose the bill currency before entering prices. Changing it does not convert am
 
 Save a draft, select **Invite guests** beside that copy and share the link privately. Anyone with a new link can see the full shared bill, including all entered details, prices, assignments and totals, and can claim as any participant without signing in. Earlier links keep their original limited view. The first claim for a serving wins.
 
-Select **Refresh claims** to see changes. **Revoke link** stops new claims and guest access immediately. Links expire after 24 hours. **Apply claims** opens the saved bill with the reviewed claims in your editor. Correct any mistakes and save a new draft to keep the changes or issue a fresh link.
+Select **Refresh claims** to see changes. **Revoke link** stops new claims and guest access immediately. Links expire after 24 hours. **Apply claims** adds reviewed claims to the matching bill version. Edits stay private until you choose **Replace guest link**. Review outstanding claims before replacing a link.
 
 For local development with synthetic accounts, see [Firebase emulators](CONTRIBUTING.md#firebase-emulators).
 
