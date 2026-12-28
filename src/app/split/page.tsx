@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { type Currency, precision } from "../../domains/money";
+import type { Currency } from "../../domains/money";
 import { enabled, useAccount } from "../../features/account";
-import { useLanguage, defaultCurrency } from "../../features/language";
+import { useLanguage, defaultCurrency, currencies } from "../../features/language";
 import { Header } from "../../features/header";
 import { Select } from "../../ui/select";
 import { DisclosureSummary } from "../../ui/disclosure";
@@ -181,14 +181,12 @@ function Editor({
     <>
       <Header navigation={Boolean(account)}>
         <Select
-          aria-label={t("currency")}
+          label={t("currency")}
+          className="w-24"
+          items={currencies}
           value={currency}
-          onChange={(e) => setCurrency(e.target.value as Currency)}
-        >
-          {Object.keys(precision).map((code) => (
-            <option key={code}>{code}</option>
-          ))}
-        </Select>
+          onChange={(value) => setCurrency(value as Currency)}
+        />
       </Header>
       <main className="mx-auto box-content max-w-[66rem] px-5 pb-16 sm:px-10 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
         <h1 className="sr-only">{t("split")}</h1>

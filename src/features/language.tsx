@@ -5,6 +5,8 @@ import { precision, type Currency } from "../domains/money";
 import { languages } from "./messages";
 import { Select } from "../ui/select";
 
+export const currencies = Object.keys(precision).map((value) => ({ value, label: value }));
+
 function current() {
   try {
     return localStorage.getItem("whohad:language") === "fr" ? languages.fr : languages.en;
@@ -32,21 +34,23 @@ export function Language() {
   return (
     <>
       <Select
-        aria-label={t("language")}
+        label={t("language")}
+        className="w-29"
+        items={[
+          { value: "en", label: "English" },
+          { value: "fr", label: "Français" },
+        ]}
         value={key}
-        onChange={(e) => {
+        onChange={(value) => {
           try {
-            localStorage.setItem("whohad:language", e.target.value);
+            localStorage.setItem("whohad:language", value);
             window.dispatchEvent(new Event("whohad-language"));
             setFailed(false);
           } catch {
             setFailed(true);
           }
         }}
-      >
-        <option value="en">English</option>
-        <option value="fr">Français</option>
-      </Select>
+      />
       {failed && <p role="status">{t("storage")}</p>}
     </>
   );
@@ -74,53 +78,44 @@ export function Preferences() {
   return (
     <section className="mb-6 grid gap-3 border-b border-border pb-6">
       <h2 className="text-xl font-semibold">{t("device")}</h2>
-      <label
-        htmlFor="default-currency"
-        className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium"
-      >
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
         {t("defaultCurrency")}
         <Select
-          id="default-currency"
+          label={t("defaultCurrency")}
+          items={currencies}
           className="ml-auto w-32"
           value={currency}
-          onChange={(e) => {
+          onChange={(value) => {
             try {
-              localStorage.setItem("whohad:currency", e.target.value);
-              setCurrency(e.target.value as Currency);
+              localStorage.setItem("whohad:currency", value);
+              setCurrency(value as Currency);
             } catch {
               setFailed(true);
             }
           }}
-        >
-          {Object.keys(precision).map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </Select>
-      </label>
-      <label
-        htmlFor="appearance"
-        className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium"
-      >
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
         {t("theme")}
         <Select
-          id="appearance"
+          label={t("theme")}
+          items={(["system", "light", "dark"] as const).map((value) => ({
+            value,
+            label: t(value),
+          }))}
           className="ml-auto w-32"
           value={theme}
-          onChange={(e) => {
+          onChange={(value) => {
             try {
-              localStorage.setItem("whohad:theme", e.target.value);
-              setTheme(e.target.value);
+              localStorage.setItem("whohad:theme", value);
+              setTheme(value);
               applyTheme();
             } catch {
               setFailed(true);
             }
           }}
-        >
-          <option value="system">{t("system")}</option>
-          <option value="light">{t("light")}</option>
-          <option value="dark">{t("dark")}</option>
-        </Select>
-      </label>
+        />
+      </div>
       {failed && <p role="status">{t("storage")}</p>}
     </section>
   );
