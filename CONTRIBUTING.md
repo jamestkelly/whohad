@@ -8,7 +8,9 @@ Follow the [local setup](README.md). Run `pnpm check` before opening a PR. To ru
 - `pnpm lint` reports code issues and fails on warnings.
 - `pnpm typecheck` generates Next.js route types and checks TypeScript without emitting JavaScript.
 
-For UI changes, check the home page at a narrow width in light and dark modes. Tab through GitHub to View roadmap and confirm it opens the public project. Stop the development server before running `pnpm build` and `pnpm start` to repeat the check against the production build. Automated tests are tracked in [#4](https://github.com/jamestkelly/whohad/issues/4).
+Run `pnpm test` for unit tests under `src/`. For the browser smoke test, install Chromium once with `pnpm exec playwright install --only-shell chromium`. Stop the development server, run `pnpm build`, then `pnpm test:e2e`. Playwright starts the production server on port 3100. Pull requests run these checks without cloud credentials.
+
+For UI changes, check the home page at a narrow width in light and dark modes. Tab through GitHub to View roadmap and confirm it opens the public project.
 
 Run `git diff --check` and `git diff --cached --check`, and open changed relative links. No dependency install or hosted account is required for documentation.
 
