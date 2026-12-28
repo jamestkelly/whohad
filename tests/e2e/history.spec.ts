@@ -3,6 +3,54 @@ import { expect, test } from "@playwright/test";
 test.skip(process.env.NEXT_PUBLIC_FIREBASE_EMULATORS !== "1", "Requires local Firebase emulators");
 test.use({ viewport: { width: 320, height: 720 }, hasTouch: true });
 
+test("cancel Google, then link a password account and reopen its private bill with Google", async ({
+  page,
+}) => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  async function popup(action: string) {
+    const opened = page.waitForEvent("popup");
+    await button(action).tap();
+    const provider = await opened;
+    await expect(provider).toHaveURL(/^http:\/\/127\.0\.0\.1:9099\//);
+    await provider.waitForLoadState("domcontentloaded");
+    return provider;
+  }
+  await page.goto("/split");
+  await page.getByText("Bill history", { exact: true }).press("Enter");
+  await expect(page.getByText(/Local emulator/)).toBeVisible();
+  await page.getByLabel("Item name").fill("Noodles");
+  const google = "Continue with Google";
+  await expect(button(google)).toBeEnabled();
+  await (await popup(google)).close();
+  await expect(page.getByText("Google sign-in cancelled.")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByLabel("Item name")).toHaveValue("Noodles");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(crypto.randomUUID());
+  await button("Create account").tap();
+  await button("Save draft").tap();
+  await expect(page.getByText("Draft saved.")).toBeVisible();
+  const link = await popup("Link Google account");
+  await link.getByText("Add new account").click();
+  await link.locator("#email-input").fill(email);
+  await link.locator("#sign-in").click();
+  await expect(page.getByText("Google account linked.")).toBeVisible();
+  await button("Sign out").tap();
+  const login = await popup(google);
+  await login.getByText(email, { exact: true }).click();
+  await page.getByRole("button", { name: /Noodles/ }).tap();
+  await expect(page.getByLabel("Item name")).toHaveValue("Noodles");
+  await expect(button("Link Google account")).toHaveCount(0);
+  await button("Sign out").tap();
+  await page.getByLabel("Email").fill(`${crypto.randomUUID()}@example.com`);
+  await page.getByLabel("Password").fill(crypto.randomUUID());
+  await button("Create account").tap();
+  const conflict = await popup("Link Google account");
+  await conflict.getByText(email, { exact: true }).click();
+  await expect(page.getByText(/Your bills are unchanged/)).toBeVisible();
+  await expect(page.getByText("No saved bills yet.")).toBeVisible();
+});
+
 test("save a guest draft, isolate accounts and reopen from history", async ({ page }) => {
   const owner = `${crypto.randomUUID()}@example.com`;
   const password = crypto.randomUUID();
