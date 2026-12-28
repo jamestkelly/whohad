@@ -15,7 +15,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck",
     "test": "vitest run src",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "emulators": "docker compose up --build --wait",
+    "emulators:stop": "docker compose down",
+    "emulators:reset": "pnpm emulators:stop && pnpm emulators",
+    "test:rules": "vitest run tests/rules"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.26",

@@ -16,6 +16,17 @@ Run `git diff --check` and `git diff --cached --check`, and open changed relativ
 
 Use fictional names, amounts and receipts in examples. Report security problems privately via [GitHub security advisories](https://github.com/jamestkelly/whohad/security/advisories/new).
 
+## Firebase emulators
+
+Use Docker with Compose for Auth and Firestore work. The image includes Java and the Firebase CLI. The landing page and unit tests run without Docker.
+
+1. Start Docker and run `pnpm emulators`. The first build downloads the emulator binaries.
+2. Open the [Emulator UI](http://127.0.0.1:4000). Auth and Firestore listen on loopback ports 9099 and 8080 respectively. Port 9150 serves Firestore's live request view. Use only synthetic data.
+3. Run `pnpm test:rules` to exercise private bill access using accounts created in the local Auth emulator.
+4. `pnpm emulators:stop` removes the container and discards its data. `pnpm emulators:reset` does the same and starts a clean instance.
+
+Keep the project ID `demo-whohad`. The container only mounts `firebase.json` and `firestore.rules`. Leave cloud credentials and real project IDs out of this setup. Run `pnpm emulators:reset` after changing configuration.
+
 ## Preview deployments
 
 Vercel builds the `jamestkelly/whohad` project through its GitHub integration. Open the Vercel check on a pull request and verify that the deployment says **Preview** and matches the PR head before testing it. If the preview requires sign-in, ask a maintainer to review it. Local checks work without Vercel access.
