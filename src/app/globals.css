@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+}
+
+@theme {
+  --color-background: light-dark(#fff, #0a0a0a);
+  --color-foreground: light-dark(#111, #fafafa);
+  --color-muted-foreground: light-dark(#595959, #aaa);
+  --color-border: light-dark(#e5e5e5, #303030);
+  --shadow-raised: 0 12px 32px #0001, 0 2px 6px #0001;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+}
