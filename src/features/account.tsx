@@ -13,29 +13,30 @@ export const enabled =
   process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" ||
   Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
 const pending = "whohad:google-draft";
-const blocked = "Your browser blocked the Google sign-in window.";
+import { Language, useLanguage } from "./language";
 
 function googleError(error: unknown) {
   switch (error instanceof Error && "code" in error ? error.code : "") {
     case "auth/popup-closed-by-user":
     case "auth/cancelled-popup-request":
-      return "Google sign-in cancelled.";
+      return "cancelled";
     case "auth/popup-blocked":
-      return blocked;
+      return "blocked";
     case "auth/account-exists-with-different-credential":
-      return "Sign in with your password first, then link Google in Account.";
+      return "passwordFirst";
     case "auth/credential-already-in-use":
     case "auth/email-already-in-use":
-      return "That Google account belongs to another account. Your bills are unchanged.";
+      return "belongs";
     default:
-      return "Could not connect to Google. Try again.";
+      return "googleFail";
   }
 }
 
 export function useAccount() {
+  const { t } = useLanguage();
   const [client, setClient] = useState<Bills>();
   const [user, setUser] = useState<User | null>();
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"" | "unfinished" | "returnFailed" | "loadLogin">("");
   const [attempt, retry] = useState(0);
   const [returned, setReturned] = useState<Draft>();
   useEffect(() => {
@@ -58,17 +59,16 @@ export function useAccount() {
             sessionStorage.removeItem(pending);
             const draft = JSON.parse(raw);
             if (validDraft(draft)) setReturned(draft);
-            if (!(await api.googleReturn()))
-              setError("Google sign-in did not finish. Your bill is still here.");
+            if (!(await api.googleReturn())) setError("unfinished");
           } catch {
-            setError("Could not finish Google sign-in. Try again or use email.");
+            setError("returnFailed");
           }
         }
         if (!active) return;
         setClient(api);
         stop = api.observeAccount(setUser);
       } catch {
-        if (active) setError("Could not load sign-in. Check your connection.");
+        if (active) setError("loadLogin");
       }
     }
     void load();
@@ -90,12 +90,12 @@ export function useAccount() {
     loading,
     login: (draft?: Draft) =>
       !enabled ? (
-        <p>Accounts are unavailable on this deployment.</p>
+        <p>{t("disabled")}</p>
       ) : (
         <div className="grid max-w-md gap-3 py-3">
-          {error && <p role="status">{error}</p>}
+          {error && <p role="status">{t(error)}</p>}
           {loading ? (
-            <p role="status">Loading sign-in…</p>
+            <p role="status">{t("loadingLogin")}</p>
           ) : client ? (
             <Login client={client} draft={draft} />
           ) : (
@@ -107,7 +107,7 @@ export function useAccount() {
                 retry(attempt + 1);
               }}
             >
-              Retry sign-in
+              {t("retryLogin")}
             </button>
           )}
         </div>
@@ -116,9 +116,12 @@ export function useAccount() {
 }
 
 function Login({ client, draft }: { client: Bills; draft?: Draft }) {
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<
+    "" | "redirectFailed" | "passwordFailed" | ReturnType<typeof googleError>
+  >("");
   const [busy, setBusy] = useState(false);
   async function login(method: "password" | "create" | "google" | "redirect") {
     setBusy(true);
@@ -139,8 +142,8 @@ function Login({ client, draft }: { client: Bills; draft?: Draft }) {
         method === "google"
           ? googleError(error)
           : method === "redirect"
-            ? "Could not start sign-in in this tab. Allow pop-ups or use email."
-            : "Could not sign in. Check your email, password and connection.",
+            ? "redirectFailed"
+            : "passwordFailed",
       );
     } finally {
       setBusy(false);
@@ -161,29 +164,34 @@ function Login({ client, draft }: { client: Bills; draft?: Draft }) {
         {process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" && (
           <p>Local emulator · Use test accounts and synthetic bills only.</p>
         )}
-        <p>Sign in to save bills and invite guests. You’ll stay signed in on this device.</p>
-        <p role="status">{busy ? "Working…" : message}</p>
-        {message === blocked && (
+        <p>{t("loginNotice")}</p>
+        <p role="status">{busy ? t("working") : message && t(message)}</p>
+        {message === "blocked" && (
           <>
-            {draft && <p>Keep a temporary copy of this bill in this tab while signing in.</p>}
+            {draft && <p>{t("temporary")}</p>}
             <button type="button" className={action} onClick={() => login("redirect")}>
-              Continue in this tab
+              {t("thisTab")}
             </button>
           </>
         )}
         <button type="button" className={action} onClick={() => login("google")}>
-          Continue with Google
+          {t("google")}
         </button>
-        <p>Already use a password? Sign in below first to link Google.</p>
-        <TextInput label="Email" type="email" value={email} onValueChange={setEmail} />
-        <TextInput label="Password" type="password" value={password} onValueChange={setPassword} />
-        <p>Use at least six characters for a new account.</p>
+        <p>{t("existing")}</p>
+        <TextInput label={t("email")} type="email" value={email} onValueChange={setEmail} />
+        <TextInput
+          label={t("password")}
+          type="password"
+          value={password}
+          onValueChange={setPassword}
+        />
+        <p>{t("minimum")}</p>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={action}>
-            Sign in
+            {t("login")}
           </button>
           <button id="register" type="submit" className={action}>
-            Create account
+            {t("register")}
           </button>
         </div>
       </fieldset>
@@ -192,17 +200,20 @@ function Login({ client, draft }: { client: Bills; draft?: Draft }) {
 }
 
 export function Navigation() {
+  const { t } = useLanguage();
   return (
     <nav className="flex flex-wrap items-center gap-x-5 border-b border-border py-2 text-sm font-medium [&_a]:py-3 [&_a:hover]:underline">
       <a href="/">WhoHad</a>
-      <a href="/split">New bill</a>
-      <a href="/bills">My bills</a>
-      <a href="/account">Account</a>
+      <a href="/split">{t("newBill")}</a>
+      <a href="/bills">{t("myBills")}</a>
+      <a href="/account">{t("account")}</a>
+      <Language />
     </nav>
   );
 }
 
 export function Profile({ account: { user, client } }: { account: Account }) {
+  const { t } = useLanguage();
   const [name, setName] = useState(user.displayName ?? "");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -212,7 +223,7 @@ export function Profile({ account: { user, client } }: { account: Account }) {
       await task();
       setMessage(success);
     } catch (error) {
-      setMessage(google ? googleError(error) : "Could not update your account. Try again.");
+      setMessage(google ? t(googleError(error)) : t("profileFail"));
     } finally {
       setBusy(false);
     }
@@ -220,66 +231,58 @@ export function Profile({ account: { user, client } }: { account: Account }) {
   return (
     <fieldset disabled={busy} className="grid min-w-0 max-w-md gap-4 wrap-anywhere">
       <p>{user.email}</p>
-      <TextInput label="Display name" value={name} onValueChange={setName} />
+      <TextInput label={t("display")} value={name} onValueChange={setName} />
       <button
         type="button"
         className={action}
-        onClick={() => run(() => client.renameProfile(name.trim()), "Profile saved.")}
+        onClick={() => run(() => client.renameProfile(name.trim()), t("profileUpdated"))}
       >
-        Save profile
+        {t("saveProfile")}
       </button>
-      <h2 className="mt-4 text-xl font-semibold">Sign-in methods</h2>
+      <h2 className="mt-4 text-xl font-semibold">{t("methods")}</h2>
       {user.providerData.map((provider) => (
         <p key={provider.providerId}>
-          {provider.providerId === "password" ? "Email and password" : "Google"} · {provider.email}
+          {provider.providerId === "password" ? t("emailMethod") : "Google"} · {provider.email}
         </p>
       ))}
       {!user.providerData.some((p) => p.providerId === "google.com") && (
         <>
-          <p className="text-sm">
-            The Google account you choose will have access to your saved bills.
-          </p>
+          <p className="text-sm">{t("linkNotice")}</p>
           <button
             type="button"
             className={action}
-            onClick={() => run(client.linkGoogle, "Google account linked.", true)}
+            onClick={() => run(client.linkGoogle, t("linked"), true)}
           >
-            Link Google account
+            {t("linkGoogle")}
           </button>
         </>
       )}
       <p role="status">
         {message}
-        {message === blocked && " Allow pop-ups to link Google."}
+        {message === t("blocked") && ` ${t("allow")}`}
       </p>
       <button type="button" className={action} onClick={() => run(client.logout, "")}>
-        Sign out
+        {t("logout")}
       </button>
       <details className="mt-4">
-        <summary className="min-h-11 cursor-pointer py-2">Close account</summary>
-        <p className="mb-3 text-sm">
-          Delete your saved bills first. Previously revoked invitations stay inaccessible to guests.
-          Deleting your sign-in cannot be undone.
-        </p>
+        <summary className="min-h-11 cursor-pointer py-2">{t("closeAccount")}</summary>
+        <p className="mb-3 text-sm">{t("deletion")}</p>
         <button
           type="button"
           className={action}
           onClick={async () => {
-            if (!confirm("Permanently delete your WhoHad account?")) return;
+            if (!confirm(t("permanent"))) return;
             setBusy(true);
             try {
-              if (!(await client.deleteAccount()))
-                setMessage("Delete your bills in My bills first.");
+              if (!(await client.deleteAccount())) setMessage(t("deleteFirst"));
             } catch {
-              setMessage(
-                "Could not delete your account. Sign out and sign in again before retrying.",
-              );
+              setMessage(t("deleteFailed"));
             } finally {
               setBusy(false);
             }
           }}
         >
-          Delete account
+          {t("deleteAccount")}
         </button>
       </details>
     </fieldset>

@@ -2,6 +2,34 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
 
+test("language changes preserve the bill and currency while translating the receipt", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/split");
+  await page.getByLabel("Bill title").fill("Sydney lunch");
+  await page.getByLabel("Bill currency").selectOption("EUR");
+  await page.getByRole("button", { name: "Equally" }).tap();
+  await page.getByLabel("Number of people").fill("2");
+  await page.getByLabel("Receipt total (EUR)").fill("12,50");
+  await page.getByLabel("Language", { exact: true }).selectOption("fr");
+  await expect(page.getByLabel("Devise")).toHaveValue("EUR");
+  await expect(page.getByLabel("Titre de la note")).toHaveValue("Sydney lunch");
+  await page.getByRole("button", { name: "Copier le résumé" }).tap();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain("Sydney lunch");
+  expect(text).toMatch(/Personne 1: 6,25\s€/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await page.goto("/account");
+  await page.getByLabel("Devise par défaut").selectOption("JPY");
+  await page.getByLabel("Apparence").selectOption("dark");
+  await page.getByRole("link", { name: "Nouvelle note" }).tap();
+  await expect(page.getByLabel("Devise")).toHaveValue("JPY");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test("a named equal split uses the receipt currency and reconciles rounding", async ({
   page,
   context,

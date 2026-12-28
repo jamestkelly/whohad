@@ -1,13 +1,17 @@
 import { amount, billName, type Draft, reconcile } from "./receipt";
 import { parseMoney } from "../domains/money";
 
+import { useLanguage } from "./language";
+import { formatDate } from "./messages";
 export function Ticket({ draft }: { draft: Draft }) {
-  const result = reconcile(draft);
+  const language = useLanguage();
+  const { t, locale } = language;
+  const result = reconcile(draft, language);
   const currency = draft.currency ?? "AUD";
-  const format = (value: number) => amount(value, currency);
+  const format = (value: number) => amount(value, currency, locale);
   return (
     <article
-      aria-label="Receipt"
+      aria-label={t("receipt")}
       className="grid min-w-0 gap-3 rounded-lg border border-border bg-background p-4 text-sm wrap-anywhere shadow-raised print:border-none print:shadow-none"
     >
       <div className="flex justify-between font-mono">
@@ -15,12 +19,12 @@ export function Ticket({ draft }: { draft: Draft }) {
         {currency}
       </div>
       <div>
-        <h3 className="text-xl font-semibold tracking-tight">{billName(draft)}</h3>
-        <p>{[draft.location, draft.date].filter(Boolean).join(" · ")}</p>
+        <h3 className="text-xl font-semibold tracking-tight">{billName(draft, t)}</h3>
+        <p>{[draft.location, formatDate(draft.date, locale)].filter(Boolean).join(" · ")}</p>
         <p className="whitespace-pre-wrap">{draft.description}</p>
       </div>
       <div className="grid gap-2 border-y border-dashed border-border py-3">
-        <p className="text-muted-foreground">{draft.equal ? "Split equally" : "Split by item"}</p>
+        <p className="text-muted-foreground">{draft.equal ? t("equalSplit") : t("itemSplit")}</p>
         {result.rows?.map((row) => (
           <div
             key={row.name}
@@ -30,7 +34,7 @@ export function Ticket({ draft }: { draft: Draft }) {
             <span className="font-mono tabular-nums">{row.amount}</span>
           </div>
         ))}
-        {result.rounding && <p>Shares differ by {format(1)} to match the total.</p>}
+        {result.rounding && <p>{t("rounding", { unit: format(1) })}</p>}
         {!result.rows && <p>{draft.people.join(", ")}</p>}
       </div>
       {draft.items.map((item) =>
@@ -48,7 +52,7 @@ export function Ticket({ draft }: { draft: Draft }) {
               </div>
               {!draft.equal && (
                 <p className="text-muted-foreground">
-                  {unit.participants.join(" + ") || "Unclaimed"}
+                  {unit.participants.join(" + ") || t("unclaimed")}
                 </p>
               )}
             </div>
@@ -59,24 +63,33 @@ export function Ticket({ draft }: { draft: Draft }) {
         {result.total !== undefined && result.total !== result.subtotal && (
           <>
             <div className="flex justify-between">
-              Subtotal<span className="font-mono tabular-nums">{format(result.subtotal)}</span>
+              {t("subtotal")}
+              <span className="font-mono tabular-nums">{format(result.subtotal)}</span>
             </div>
             <div className="flex justify-between">
-              Surcharge ({draft.rate}%)
+              {t("surcharge")} ({draft.rate}%)
               <span className="font-mono tabular-nums">
                 {format(result.total - result.subtotal)}
               </span>
             </div>
           </>
         )}
-        {result.total === undefined && draft.rate && <p>Surcharge: {draft.rate}%</p>}
+        {result.total === undefined && draft.rate && (
+          <p>
+            {t("surcharge")}: {draft.rate}%
+          </p>
+        )}
         <div className="flex flex-wrap justify-between gap-2 text-lg font-semibold">
           Total
           <span className="font-mono tabular-nums">
             {result.total === undefined ? draft.receipt || "—" : format(result.total)}
           </span>
         </div>
-        {result.error && draft.receipt && <p>Receipt total: {draft.receipt}</p>}
+        {result.error && draft.receipt && (
+          <p>
+            {t("receiptTotal", { currency })}: {draft.receipt}
+          </p>
+        )}
       </div>
     </article>
   );

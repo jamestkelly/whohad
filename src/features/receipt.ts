@@ -1,5 +1,6 @@
 import { addMoney, type Currency, type Money, parseMoney, precision } from "../domains/money";
 import { adjustedTotal, splitBill } from "../domains/split-bill";
+import { languages, formatDate } from "./messages";
 
 export type Item = {
   id: number;
@@ -84,11 +85,11 @@ export function amount(minor: number, currency: Currency = "AUD", locale = "en-A
     .join("");
 }
 
-export function billName(draft: Draft) {
+export function billName(draft: Draft, t = languages.en.t) {
   const count = draft.people.length || (draft.equal && Number(draft.count));
   return (
     draft.title?.trim() ||
-    (count ? `Bill for ${count}` : draft.items[0].name.trim() || "Untitled bill")
+    (count ? t("billFor", { count }) : draft.items[0].name.trim() || t("untitled"))
   );
 }
 
@@ -108,33 +109,30 @@ type Result =
       summary: string;
       rounding: boolean;
     });
-export function reconcile(draft: Draft, locale = "en-AU"): Result {
+export function reconcile(draft: Draft, { locale, t } = languages.en): Result {
   const { items, equal, rate, receipt, currency = "AUD" } = draft;
   const format = (value: number) => amount(value, currency, locale);
   let people = draft.people;
   if (equal && !people.length) {
     const count = Number(draft.count);
-    if (!Number.isInteger(count) || count < 1 || count > 100)
-      return { error: "Enter 1 to 100 people or add names." };
-    people = Array.from({ length: count }, (_, i) => `Person ${i + 1}`);
+    if (!Number.isInteger(count) || count < 1 || count > 100) return { error: t("badCount") };
+    people = Array.from({ length: count }, (_, i) => String(i + 1));
   }
   const quick = totalOnly(draft);
   const adjustmentBps = parseMoney(quick ? "0" : rate || "0", "AUD")?.minor;
-  if (adjustmentBps === undefined)
-    return { error: "Enter a percentage with up to two decimal places." };
+  if (adjustmentBps === undefined) return { error: t("badRate") };
   let subtotal: Money = { currency, minor: 0 };
   const lines = [];
   const dishes = [];
   try {
     if (quick) {
       const entered = parseMoney(receipt, currency);
-      if (!entered) return { error: `Enter the final total in ${currency}.` };
+      if (!entered) return { error: t("final", { currency }) };
       subtotal = entered;
     }
     for (const item of quick ? [] : items) {
       const price = parseMoney(item.price, currency);
-      if (!item.name.trim() || !price)
-        return { error: `Enter a name and valid ${currency} unit price for each item.` };
+      if (!item.name.trim() || !price) return { error: t("badPrice", { currency }) };
       for (const [i, { participants }] of item.units.entries()) {
         subtotal = addMoney(subtotal, price);
         lines.push({ amount: price, participants });
@@ -147,42 +145,49 @@ export function reconcile(draft: Draft, locale = "en-AU"): Result {
     }
     const total = adjustedTotal(subtotal, quick ? 0 : adjustmentBps);
     const totals = { subtotal: subtotal.minor, total: total.minor };
-    if (!people.length) return { ...totals, error: "Add a person to split the bill." };
+    if (!people.length) return { ...totals, error: t("needPerson") };
     if (!equal && lines.some((line) => !line.participants.length)) {
-      return { ...totals, error: "Assign every serving to at least one person." };
+      return { ...totals, error: t("assign") };
     }
     if (parseMoney(receipt, currency)?.minor !== total.minor) {
       return {
         ...totals,
-        error: receipt
-          ? "Check the receipt total against the calculated total."
-          : "Enter the receipt total to confirm the split.",
+        error: receipt ? t("mismatch") : t("confirm"),
       };
     }
     const shares = equal
       ? splitBill({ total, items: [{ amount: total, participants: people }] })
       : splitBill({ total, items: lines, adjustmentBps });
-    const rows = people.map((name) => ({ name, amount: format(shares.get(name)?.minor ?? 0) }));
-    const details = [billName(draft), draft.location, draft.date, draft.description].filter(
-      Boolean,
-    );
+    const rows = people.map((id) => ({
+      name: draft.people.length ? id : t("person", { n: id }),
+      amount: format(shares.get(id)?.minor ?? 0),
+    }));
+    const details = [
+      billName(draft, t),
+      draft.location,
+      formatDate(draft.date, locale),
+      draft.description,
+    ].filter(Boolean);
     const fees = total.minor - subtotal.minor;
     const rounding = equal && total.minor % people.length !== 0;
     const summary = [
       `WhoHad · ${currency}`,
       ...details,
-      equal ? "Split equally" : "Split by item",
+      equal ? t("equalSplit") : t("itemSplit"),
       ...rows.map((row) => `${row.name}: ${row.amount}`),
-      ...(rounding ? ["Shares differ by one minor unit to match the total."] : []),
+      ...(rounding ? [t("rounding", { unit: format(1) })] : []),
       ...dishes.map((row) => `${row.label}${row.names ? ` · ${row.names}` : ""}: ${row.price}`),
       ...(fees
-        ? [`Subtotal: ${format(subtotal.minor)}`, `Surcharge (${rate}%): ${format(fees)}`]
+        ? [
+            `${t("subtotal")}: ${format(subtotal.minor)}`,
+            `${t("surcharge")} (${rate}%): ${format(fees)}`,
+          ]
         : []),
       `Total: ${format(total.minor)}`,
     ].join("\n");
     return { ...totals, rows, summary, rounding };
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    return { error: "Check the amounts. The bill is too large." };
+    return { error: t("tooLarge") };
   }
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 import { Ticket } from "../../features/ticket";
+import { Language, useLanguage } from "../../features/language";
 
 type Bills = typeof import("../../data/bills");
 type Invitation = Awaited<ReturnType<Bills["readInvitation"]>>;
@@ -9,6 +10,7 @@ const button =
   "min-h-11 rounded-full border border-border px-4 text-sm font-medium wrap-anywhere aria-pressed:bg-foreground aria-pressed:text-background disabled:opacity-50";
 
 export default function ClaimPage() {
+  const { t } = useLanguage();
   const [id, setId] = useState<string>();
   useEffect(() => {
     function readLink() {
@@ -20,39 +22,43 @@ export default function ClaimPage() {
   }, []);
   return (
     <main className="mx-auto max-w-md px-5 py-10 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
-      <a className="text-xl font-semibold" href="/">
+      <Language />
+      <a className="ml-4 text-xl font-semibold" href="/">
         WhoHad
       </a>
-      <h1 className="my-6 text-4xl font-semibold tracking-tight">Shared bill</h1>
+      <h1 className="my-6 text-4xl font-semibold tracking-tight">{t("shared")}</h1>
       {id !== undefined && <Guest key={id} id={id} />}
     </main>
   );
 }
 
 function Guest({ id }: { id: string }) {
+  const { t, locale } = useLanguage();
   const [invite, setInvite] = useState<Invitation>();
   const [name, setName] = useState("");
-  const [message, setMessage] = useState("Loading invitation…");
+  const [message, setMessage] = useState<
+    "loadingInvite" | "claimed" | "claimError" | "noLink" | ""
+  >("loadingInvite");
   const [busy, setBusy] = useState(false);
 
   async function refresh(key?: string) {
     setBusy(true);
     try {
       const client = await import("../../data/bills");
-      let status = "";
+      let status: typeof message = "";
       if (key) {
         try {
           await client.claimServing(id, key, name);
-          status = "Claim saved.";
+          status = "claimed";
         } catch {
-          status = "Could not claim this serving. Check the latest claims below.";
+          status = "claimError";
         }
       }
       setInvite(await client.readInvitation(id));
       setMessage(status);
     } catch {
       setInvite(undefined);
-      setMessage("Link unavailable. Check your connection or ask the host for a new link.");
+      setMessage("noLink");
     } finally {
       setBusy(false);
     }
@@ -66,14 +72,14 @@ function Guest({ id }: { id: string }) {
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-4">
       <p role="status" className="text-sm">
-        {message}
+        {message && t(message)}
       </p>
       {invite && (
         <>
           {invite.draft && <Ticket draft={invite.draft} />}
           {Object.keys(invite.servings).length > 0 && (
             <>
-              <h2 className="text-xl font-semibold">Who are you?</h2>
+              <h2 className="text-xl font-semibold">{t("whoGuest")}</h2>
               <div className="flex flex-wrap gap-2">
                 {invite.people.map((person) => (
                   <button
@@ -87,10 +93,7 @@ function Guest({ id }: { id: string }) {
                   </button>
                 ))}
               </div>
-              <p className="text-sm text-muted-foreground">
-                Select your name, then claim each serving once. Ask the host to correct mistakes.
-                Everyone with the link can see claims.
-              </p>
+              <p className="text-sm text-muted-foreground">{t("choose")}</p>
               {Object.entries(invite.servings).map(([key, label]) => (
                 <div
                   key={key}
@@ -98,16 +101,18 @@ function Guest({ id }: { id: string }) {
                 >
                   <span className="font-medium wrap-anywhere">{label}</span>
                   {invite.claims[key] ? (
-                    <span className="text-sm wrap-anywhere">Claimed by {invite.claims[key]}</span>
+                    <span className="text-sm wrap-anywhere">
+                      {t("claimedBy", { name: invite.claims[key] })}
+                    </span>
                   ) : (
                     <button
                       type="button"
                       className={button}
                       disabled={!name}
-                      aria-label={`Claim ${label}`}
+                      aria-label={t("claimItem", { label })}
                       onClick={() => refresh(key)}
                     >
-                      Claim
+                      {t("claim")}
                     </button>
                   )}
                 </div>
@@ -115,12 +120,12 @@ function Guest({ id }: { id: string }) {
             </>
           )}
           <p className="text-sm text-muted-foreground">
-            Link expires {invite.expires.toLocaleString()}.
+            {t("expires", { date: invite.expires.toLocaleString(locale) })}
           </p>
         </>
       )}
       <button type="button" className={button} onClick={() => refresh()}>
-        Refresh claims
+        {t("refresh")}
       </button>
     </fieldset>
   );
