@@ -3,12 +3,14 @@ import {
   browserPopupRedirectResolver,
   connectAuthEmulator,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   GoogleAuthProvider,
   inMemoryPersistence,
   initializeAuth,
   linkWithPopup,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
 } from "firebase/auth";
 import {
@@ -22,7 +24,7 @@ import {
   Timestamp,
   where,
 } from "firebase/firestore/lite";
-import type { Draft } from "../features/receipt";
+import { type Draft, validDraft } from "../features/receipt";
 
 const local = process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1";
 if (local && !["localhost", "127.0.0.1"].includes(location.hostname)) {
@@ -55,6 +57,15 @@ export async function googleSignIn() {
   return user;
 }
 
+export function redirectToGoogle() {
+  return signInWithRedirect(auth, google, browserPopupRedirectResolver);
+}
+
+export async function googleReturn() {
+  const result = await getRedirectResult(auth, browserPopupRedirectResolver);
+  return result?.user;
+}
+
 export async function linkGoogle() {
   if (!auth.currentUser) throw new Error("Sign in before linking");
   await linkWithPopup(auth.currentUser, google, browserPopupRedirectResolver);
@@ -68,47 +79,6 @@ export async function saveDraft(draft: Draft) {
   const ownerId = auth.currentUser?.uid;
   if (!ownerId) throw new Error("Sign in to save");
   await addDoc(bills, { ownerId, savedAt: serverTimestamp(), draft });
-}
-
-function validDraft(value: unknown): value is Draft {
-  if (!value || typeof value !== "object") return false;
-  const draft = value as Partial<Draft>;
-  const people = draft.people;
-  if (!Array.isArray(people) || !people.every((p) => typeof p === "string" && p.trim()))
-    return false;
-  const names = new Set(people);
-  const ids = new Set<number>();
-  function unique(id: number) {
-    if (!Number.isSafeInteger(id) || id < 0 || ids.has(id)) return false;
-    ids.add(id);
-    return true;
-  }
-  return (
-    names.size === people.length &&
-    typeof draft.equal === "boolean" &&
-    typeof draft.rate === "string" &&
-    typeof draft.receipt === "string" &&
-    Array.isArray(draft.items) &&
-    draft.items.length > 0 &&
-    draft.items.every(
-      (item) =>
-        item &&
-        typeof item.name === "string" &&
-        typeof item.price === "string" &&
-        Number.isSafeInteger(item.id) &&
-        Array.isArray(item.units) &&
-        item.units.length > 0 &&
-        item.units[0]?.id === item.id &&
-        item.units.every(
-          (unit) =>
-            unit &&
-            unique(unit.id) &&
-            Array.isArray(unit.participants) &&
-            new Set(unit.participants).size === unit.participants.length &&
-            unit.participants.every((person) => names.has(person)),
-        ),
-    )
-  );
 }
 
 export async function loadHistory() {

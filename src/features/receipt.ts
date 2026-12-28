@@ -16,6 +16,47 @@ export type Draft = {
   receipt: string;
 };
 
+export function validDraft(value: unknown): value is Draft {
+  if (!value || typeof value !== "object") return false;
+  const draft = value as Partial<Draft>;
+  const people = draft.people;
+  if (!Array.isArray(people) || !people.every((p) => typeof p === "string" && p.trim()))
+    return false;
+  const names = new Set(people);
+  const ids = new Set<number>();
+  function unique(id: number) {
+    if (!Number.isSafeInteger(id) || id < 0 || ids.has(id)) return false;
+    ids.add(id);
+    return true;
+  }
+  return (
+    names.size === people.length &&
+    typeof draft.equal === "boolean" &&
+    typeof draft.rate === "string" &&
+    typeof draft.receipt === "string" &&
+    Array.isArray(draft.items) &&
+    draft.items.length > 0 &&
+    draft.items.every(
+      (item) =>
+        item &&
+        typeof item.name === "string" &&
+        typeof item.price === "string" &&
+        Number.isSafeInteger(item.id) &&
+        Array.isArray(item.units) &&
+        item.units.length > 0 &&
+        item.units[0]?.id === item.id &&
+        item.units.every(
+          (unit) =>
+            unit &&
+            unique(unit.id) &&
+            Array.isArray(unit.participants) &&
+            new Set(unit.participants).size === unit.participants.length &&
+            unit.participants.every((person) => names.has(person)),
+        ),
+    )
+  );
+}
+
 export function dollars(minor: number) {
   const digits = String(minor).padStart(3, "0");
   return `$${digits.slice(0, -2)}.${digits.slice(-2)}`;
