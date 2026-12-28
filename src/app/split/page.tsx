@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type Currency, precision } from "../../domains/money";
-import { History } from "../../features/history";
+import { enabled, useAccount } from "../../features/account";
+import { Autosave, type SavedBill } from "../../features/autosave";
 import { type Draft, amount, type Item, reconcile, totalOnly } from "../../features/receipt";
 import { Ticket } from "../../features/ticket";
 import { AmountInput } from "../../ui/amount-input";
@@ -13,31 +14,92 @@ const primary =
 const pill =
   "min-h-11 min-w-11 rounded-full border border-border px-4 text-sm font-medium hover:border-foreground aria-pressed:bg-foreground aria-pressed:text-background disabled:opacity-40";
 const heading = "text-2xl font-semibold tracking-tight";
-const historyEnabled =
-  process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" ||
-  Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
 
 function blankItem(id: number): Item {
   return { id, name: "", price: "", units: [{ id, participants: [] }] };
 }
 
 export default function SplitPage() {
-  const [title, setTitle] = useState("");
-  const [location, setLocation] = useState("");
-  const [description, setDescription] = useState("");
-  const [date, setDate] = useState("");
-  const [currency, setCurrency] = useState<Currency>("AUD");
-  const [count, setCount] = useState("");
+  const session = useAccount();
+  const [requested, setRequested] = useState<string | null>();
+  const [initial, setInitial] = useState<SavedBill>();
+  const [failed, setFailed] = useState(false);
+  const client = session.account?.client;
+  const uid = session.account?.user.uid;
+  const previous = useRef<string>(undefined);
+  const [signedOut, setSignedOut] = useState(false);
   useEffect(() => {
-    setDate(new Date().toLocaleDateString("sv-SE"));
+    setRequested(new URLSearchParams(window.location.search).get("bill"));
   }, []);
-  const [people, setPeople] = useState<string[]>([]);
+  useEffect(() => {
+    if (previous.current && previous.current !== uid) {
+      setSignedOut(true);
+      window.location.replace("/split");
+      return;
+    }
+    previous.current = uid;
+    if (requested == null || !client) return;
+    let active = true;
+    client.loadBill(requested).then(
+      (bill) => {
+        if (active) setInitial(bill);
+      },
+      () => {
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [requested, client, uid]);
+  if (requested === undefined || signedOut) return null;
+  if (requested !== null && !initial)
+    return (
+      <main className="mx-auto max-w-md px-5 py-10">
+        <a href="/split" className="underline">
+          New bill
+        </a>
+        <h1 className="my-6 text-3xl font-semibold">
+          {failed
+            ? "Bill unavailable"
+            : uid || session.loading
+              ? "Opening bill…"
+              : "Sign in to open this bill"}
+        </h1>
+        {failed ? <p>Check your account, connection and bill link.</p> : !uid && session.login()}
+      </main>
+    );
+  return <Editor initial={initial} session={session} />;
+}
+
+function Editor({
+  initial,
+  session,
+}: {
+  initial?: SavedBill;
+  session: ReturnType<typeof useAccount>;
+}) {
+  const { account, login, loading, returned } = session;
+  const source = initial?.draft;
+  const [guest, setGuest] = useState(false);
+  const [title, setTitle] = useState(source?.title ?? "");
+  const [location, setLocation] = useState(source?.location ?? "");
+  const [description, setDescription] = useState(source?.description ?? "");
+  const [date, setDate] = useState(source?.date ?? new Date().toLocaleDateString("sv-SE"));
+  const [currency, setCurrency] = useState<Currency>(source?.currency ?? "AUD");
+  const [count, setCount] = useState(source?.count ?? "");
+  const [people, setPeople] = useState<string[]>(source?.people ?? []);
   const [name, setName] = useState("");
-  const nextId = useRef(1);
-  const [items, setItems] = useState([blankItem(0)]);
-  const [equal, setEqual] = useState(false);
-  const [rate, setRate] = useState("");
-  const [receipt, setReceipt] = useState("");
+  const nextId = useRef(
+    source?.items.reduce(
+      (max, item) => item.units.reduce((n, u) => Math.max(n, u.id + 1), max),
+      1,
+    ) ?? 1,
+  );
+  const [items, setItems] = useState(source?.items ?? [blankItem(0)]);
+  const [equal, setEqual] = useState(source?.equal ?? false);
+  const [rate, setRate] = useState(source?.rate ?? "");
+  const [receipt, setReceipt] = useState(source?.receipt ?? "");
   const [copy, setCopy] = useState<{ text: string; success: boolean }>();
   const draft = {
     title,
@@ -78,6 +140,14 @@ export default function SplitPage() {
     setCopy(undefined);
   }
 
+  useEffect(() => {
+    if (!account && !loading) setGuest(true);
+  }, [account, loading]);
+  const restoreRedirect = useEffectEvent(restore);
+  useEffect(() => {
+    if (returned && !initial) restoreRedirect(returned);
+  }, [returned, initial]);
+
   function removePerson(person: string) {
     setPeople(people.filter((p) => p !== person));
     setItems(
@@ -104,7 +174,7 @@ export default function SplitPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-5 pb-16 sm:px-10 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
-      <header className="flex items-center justify-between border-b border-border py-4">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-4">
         <a
           href="/"
           className="flex min-h-11 items-center gap-2 text-xl font-[650] tracking-tighter"
@@ -115,6 +185,13 @@ export default function SplitPage() {
           />
           WhoHad
         </a>
+        {account && (
+          <nav className="flex flex-wrap gap-4 text-sm font-medium [&_a]:py-3 [&_a:hover]:underline">
+            <a href="/split">New bill</a>
+            <a href="/bills">My bills</a>
+            <a href="/account">Account</a>
+          </nav>
+        )}
         <select
           aria-label="Bill currency"
           className="min-h-11 rounded-full border border-border bg-background px-3 font-mono"
@@ -163,12 +240,29 @@ export default function SplitPage() {
           </p>
         </div>
       </details>
-      <p className="mt-3 mb-9 text-sm text-muted-foreground">
-        {historyEnabled
-          ? "Save a draft in Bill history or copy the summary before leaving."
-          : "This bill stays on this page. Copy the summary before leaving."}
-      </p>
-      {historyEnabled && <History draft={draft} restore={restore} />}
+      {account ? (
+        <Autosave
+          account={account}
+          draft={draft}
+          initial={initial}
+          guest={guest || Boolean(returned)}
+          restore={restore}
+        />
+      ) : (
+        <>
+          <p className="mb-3 text-sm text-muted-foreground">
+            This bill stays on this page. Copy the summary before leaving.
+          </p>
+          {enabled && (
+            <details className="mb-5" open={returned ? true : undefined}>
+              <summary className="min-h-11 cursor-pointer py-2 font-medium">
+                Sign in to save or invite guests
+              </summary>
+              {login(draft)}
+            </details>
+          )}
+        </>
+      )}
       <div className="grid items-start gap-10 md:grid-cols-[1fr_20rem] lg:gap-16">
         <div className="min-w-0">
           <div className="mb-6 flex gap-2">

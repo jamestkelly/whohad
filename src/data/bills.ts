@@ -3,9 +3,12 @@ import {
   browserPopupRedirectResolver,
   connectAuthEmulator,
   createUserWithEmailAndPassword,
+  deleteUser,
   getRedirectResult,
   GoogleAuthProvider,
-  inMemoryPersistence,
+  browserLocalPersistence,
+  onAuthStateChanged,
+  updateProfile,
   initializeAuth,
   linkWithPopup,
   signInWithEmailAndPassword,
@@ -14,15 +17,16 @@ import {
   signOut,
 } from "firebase/auth";
 import {
-  addDoc,
   collection,
   connectFirestoreEmulator,
   doc,
   getDoc,
   getDocs,
   getFirestore,
+  limit,
   query,
   runTransaction,
+  setDoc,
   serverTimestamp,
   Timestamp,
   updateDoc,
@@ -42,13 +46,29 @@ const app = initializeApp({
     : process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || `${projectId}.firebaseapp.com`,
   apiKey: local ? "demo-whohad" : process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
 });
-const auth = initializeAuth(app, { persistence: inMemoryPersistence });
+const auth = initializeAuth(app, { persistence: browserLocalPersistence });
+export function observeAccount(listener: (user: typeof auth.currentUser) => void) {
+  return onAuthStateChanged(auth, listener);
+}
+export async function renameProfile(displayName: string) {
+  if (!auth.currentUser) throw new Error("Sign in first");
+  await updateProfile(auth.currentUser, { displayName });
+}
 const db = getFirestore(app);
 if (local) {
   connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
   connectFirestoreEmulator(db, "127.0.0.1", 8080);
 }
 const bills = collection(db, "bills");
+
+export async function deleteAccount() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in first");
+  const existing = await getDocs(query(bills, where("ownerId", "==", user.uid), limit(1)));
+  if (!existing.empty) return false;
+  await deleteUser(user);
+  return true;
+}
 
 export async function authenticate(email: string, password: string, create: boolean) {
   const login = create ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
@@ -81,10 +101,48 @@ export function logout() {
   return signOut(auth);
 }
 
-export async function saveDraft(draft: Draft) {
-  const ownerId = auth.currentUser?.uid;
-  if (!ownerId) throw new Error("Sign in to save");
-  await addDoc(bills, { ownerId, savedAt: serverTimestamp(), draft });
+export function newBillId() {
+  return doc(bills).id;
+}
+
+export async function loadBill(id: string) {
+  if (!/^[A-Za-z0-9]{20}$/.test(id)) throw new Error("Invalid bill");
+  const bill = (await getDoc(doc(bills, id))).data();
+  if (!bill || bill.ownerId !== auth.currentUser?.uid || !validDraft(bill.draft))
+    throw new Error("Bill unavailable");
+  return {
+    id,
+    draft: bill.draft,
+    version: Number(bill.version ?? 0),
+    shared: Boolean(bill.invitationId),
+  };
+}
+
+export async function saveDraft(ownerId: string, id: string, version: number | null, draft: Draft) {
+  const ref = doc(bills, id);
+  if (auth.currentUser?.uid !== ownerId) throw new Error("Account changed");
+  if (version === null) {
+    await setDoc(ref, { ownerId, draft, version: 1, savedAt: serverTimestamp() });
+    return 1;
+  }
+  return runTransaction(db, async (tx) => {
+    if (auth.currentUser?.uid !== ownerId) throw new Error("Account changed");
+    const current = (await tx.get(ref)).data();
+    if ((current ? Number(current.version ?? 0) : null) !== version) return null;
+    const next = (version ?? 0) + 1;
+    tx.set(ref, { ownerId, draft, version: next, savedAt: serverTimestamp() }, { merge: true });
+    return next;
+  });
+}
+
+export async function deleteBill(id: string, version: number) {
+  const ref = doc(bills, id);
+  await runTransaction(db, async (tx) => {
+    const bill = (await tx.get(ref)).data();
+    if (!bill || Number(bill.version ?? 0) !== version) throw new Error("Bill changed");
+    if (bill.invitationId) tx.update(invitationRef(bill.invitationId), { revoked: true });
+    tx.delete(ref);
+  });
 }
 
 export async function loadHistory() {
@@ -93,9 +151,17 @@ export async function loadHistory() {
   const snapshot = await getDocs(query(bills, where("ownerId", "==", uid)));
   return snapshot.docs
     .flatMap((doc) => {
-      const { ownerId, draft, savedAt, invitationId } = doc.data();
+      const { ownerId, draft, savedAt, invitationId, version = 0 } = doc.data();
       if (ownerId !== uid || !(savedAt instanceof Timestamp) || !validDraft(draft)) return [];
-      return [{ id: doc.id, draft, date: savedAt.toDate(), shared: Boolean(invitationId) }];
+      return [
+        {
+          id: doc.id,
+          draft,
+          date: savedAt.toDate(),
+          shared: Boolean(invitationId),
+          version: Number(version),
+        },
+      ];
     })
     .sort((a, b) => b.date.getTime() - a.date.getTime());
 }
@@ -105,13 +171,17 @@ function invitationRef(id: string) {
   return doc(db, "invitations", id);
 }
 
-export async function openInvitation(billId: string) {
+export async function openInvitation(billId: string, version: number, renew = false) {
   const ref = doc(bills, billId);
   const invitation = doc(collection(db, "invitations"));
   const id = await runTransaction(db, async (transaction) => {
     const bill = (await transaction.get(ref)).data();
     if (!bill || !validDraft(bill.draft)) throw new Error("Invalid bill");
-    if (typeof bill.invitationId === "string") return bill.invitationId;
+    if (Number(bill.version ?? 0) !== version) throw new Error("Bill changed");
+    if (typeof bill.invitationId === "string") {
+      if (!renew) return bill.invitationId;
+      transaction.update(invitationRef(bill.invitationId), { revoked: true });
+    }
     const { people, items, equal } = bill.draft;
     const servings: Record<string, string> = {};
     for (const item of items) {
@@ -132,6 +202,7 @@ export async function openInvitation(billId: string) {
     } = bill.draft;
     transaction.set(invitation, {
       ownerId: bill.ownerId,
+      version,
       draft: {
         title,
         description,
@@ -184,6 +255,7 @@ export async function readInvitation(id: string) {
   return {
     id,
     draft: data.draft as Draft | undefined,
+    version: Number(data.version ?? 0),
     people: data.people as string[],
     servings: data.servings as Record<string, string>,
     claims: data.claims as Record<string, string>,
