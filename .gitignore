@@ -6,7 +6,7 @@
 *service-account*.json
 *firebase-adminsdk*.json
 .firebase/
-.vercel/
+.vercel
 .next/
 next-env.d.ts
 out/
