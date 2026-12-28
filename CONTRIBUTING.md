@@ -37,6 +37,8 @@ Use the Auth emulator’s Google account picker with synthetic addresses to test
 
 For a hosted deployment, enable email/password and Google sign-in, authorise the production hostname in Firebase Authentication and create a Firestore database in a dedicated personal Firebase project. Publish `firestore.rules` and verify owner-only access before enabling history. Set the Firebase web app's public `NEXT_PUBLIC_FIREBASE_PROJECT_ID` and `NEXT_PUBLIC_FIREBASE_API_KEY` only in the matching Vercel environment, then rebuild. Never expose service account credentials. Keep the emulator flag unset on hosted deployments.
 
+For same-tab Google sign-in, add `https://<production-host>/__/auth/handler` to the Google OAuth web client's authorised redirect URIs. Keep the existing Firebase URI. Once Google accepts the new URI, set `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` to the production hostname without a scheme or path in Production only and rebuild. The app proxies Firebase's sign-in helpers so the callback and editor share browser storage. Run `pnpm test:e2e auth-domain` with the same build environment to check the proxy.
+
 ## Preview deployments
 
 Vercel builds the `jamestkelly/whohad` project through its GitHub integration. Open the Vercel check on a pull request and verify that the deployment says **Preview** and matches the PR head before testing it. If the preview requires sign-in, ask a maintainer to review it. Local checks work without Vercel access.
