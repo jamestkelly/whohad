@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { type Account, action, Navigation, useAccount } from "../../features/account";
+import { type Account, action, useAccount } from "../../features/account";
+import { Header } from "../../features/header";
 import { amount, billName, reconcile } from "../../features/receipt";
 import { useLanguage } from "../../features/language";
 import { formatDate } from "../../features/messages";
@@ -10,11 +11,13 @@ export default function BillsPage() {
   const { t } = useLanguage();
   const { account, login } = useAccount();
   return (
-    <main className="mx-auto max-w-2xl px-5 pb-16">
-      <Navigation />
-      <h1 className="my-7 text-4xl font-semibold tracking-tight">{t("myBills")}</h1>
-      {account ? <Library key={account.user.uid} account={account} /> : login()}
-    </main>
+    <>
+      <Header navigation />
+      <main className="mx-auto max-w-2xl px-5 pb-16 sm:px-10">
+        <h1 className="my-7 text-4xl font-semibold tracking-tight">{t("myBills")}</h1>
+        {account ? <Library key={account.user.uid} account={account} /> : login()}
+      </main>
+    </>
   );
 }
 
