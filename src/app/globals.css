@@ -9,6 +9,8 @@
   --color-foreground: light-dark(#111, #fafafa);
   --color-muted-foreground: light-dark(#595959, #aaa);
   --color-border: light-dark(#e5e5e5, #303030);
+  --color-backdrop: light-dark(#0006, #000a);
+  --text-amount: 1.125rem;
   --shadow-raised: 0 12px 32px #0001, 0 2px 6px #0001;
 }
 
