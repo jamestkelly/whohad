@@ -2,6 +2,46 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 320, height: 720 }, hasTouch: true });
 
+test("keyboard selection scrolls to the last currency", async ({ page }) => {
+  await page.goto("/split");
+  const trigger = page.getByRole("combobox", { name: "Bill currency" });
+  await trigger.press("Enter");
+  await page.keyboard.press("End");
+  await expect(page.getByRole("option", { name: "VND" })).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveText("VND");
+  await expect(trigger).toBeFocused();
+});
+
+test("open menus match the trigger width and sit below it", async ({ page }) => {
+  for (const width of [1920, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [path, name] of [
+      ["/", "Language"],
+      ["/split", "Bill currency"],
+      ["/account", "Default currency"],
+      ["/account", "Appearance"],
+    ]) {
+      await page.goto(path);
+      const trigger = page.getByRole("combobox", { name, exact: true });
+      if (width === 320) await trigger.tap();
+      else await trigger.click();
+      const menu = page.getByRole("listbox");
+      await expect(menu).toBeVisible();
+      const button = await trigger.boundingBox();
+      const popup = await menu.boundingBox();
+      if (!button || !popup) throw Error("Missing open menu");
+      expect(popup.x).toBeCloseTo(button.x, 0);
+      expect(popup.width).toBeCloseTo(button.width, 0);
+      expect(popup.y - button.y - button.height).toBeCloseTo(6, 0);
+      expect(popup.y + popup.height).toBeLessThanOrEqual(800);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  }
+});
+
 test("headers group controls and keep the same edges across pages", async ({ page }) => {
   for (const width of [1200, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
@@ -12,7 +52,7 @@ test("headers group controls and keep the same edges across pages", async ({ pag
       const language = header.getByRole("combobox").first();
       await expect(language).toBeVisible();
       const layout = await header.evaluate((el) => {
-        const select = el.querySelector("select");
+        const select = el.querySelector('[role="combobox"]');
         if (!select) throw Error("Missing language");
         const rect = select.getBoundingClientRect();
         const brand = el.querySelector("a")?.getBoundingClientRect();
