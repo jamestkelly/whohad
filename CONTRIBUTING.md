@@ -14,6 +14,17 @@ Run `git diff --check` and `git diff --cached --check`, and open changed relativ
 
 Use fictional names, amounts and receipts in examples. Report security problems privately via [GitHub security advisories](https://github.com/jamestkelly/whohad/security/advisories/new).
 
+## Releases
+
+Use a Conventional Commit title for the PR because GitHub uses it for the squash commit. After a successful build on `main`, semantic-release considers all commits since the last release. The highest applicable change wins:
+
+- `feat!: Change how shared items are allocated` or a `BREAKING CHANGE:` footer: major.
+- `feat: Add equal splitting`: minor.
+- `fix: Correct rounding`, `perf:`, `chore:` and `revert:`: patch.
+- `docs:`, `refactor:`, `test:` and `ci:` alone skip release.
+
+The Release workflow publishes a `vX.Y.Z` tag and [GitHub release notes](https://github.com/jamestkelly/whohad/releases). It leaves `main` and the npm registry untouched. To retry a failed run, dispatch Release on `main`.
+
 ## Optional agent tools
 
 Eight skills from [Matt Pocock's skills](https://github.com/mattpocock/skills/tree/a4351dd7ce7ab86cc94a183efb05abaccbae2470) are checked into `.agents/skills` with their MIT licence. No global installation is required. See [AGENTS.md](AGENTS.md) for when to use them.
