@@ -2,6 +2,44 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 320, height: 720 }, hasTouch: true });
 
+test("headers group controls and keep the same edges across pages", async ({ page }) => {
+  for (const width of [1200, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    let edges: number[] | undefined;
+    for (const path of ["/", "/split", "/account", "/bills", "/claim"]) {
+      await page.goto(path);
+      const header = page.locator("header");
+      const language = header.getByRole("combobox").first();
+      await expect(language).toBeVisible();
+      const layout = await header.evaluate((el) => {
+        const select = el.querySelector("select");
+        if (!select) throw Error("Missing language");
+        const rect = select.getBoundingClientRect();
+        const brand = el.querySelector("a")?.getBoundingClientRect();
+        const bar = el.firstElementChild?.getBoundingClientRect();
+        if (!brand || !bar) throw Error("Missing brand");
+        const next = select.parentElement?.nextElementSibling?.getBoundingClientRect();
+        return {
+          edges: [brand.left, bar.right],
+          top: brand.top,
+          controlTop: rect.top,
+          height: rect.height,
+          padding: parseFloat(getComputedStyle(select).paddingRight),
+          gap: next ? next.left - rect.right : 0,
+        };
+      });
+      expect(layout.controlTop).toBe(layout.top);
+      edges ??= layout.edges;
+      expect(layout.edges).toEqual(edges);
+      expect(layout.height).toBeGreaterThanOrEqual(44);
+      expect(layout.padding).toBeGreaterThanOrEqual(32);
+      if (path === "/" || path === "/split") expect(layout.gap).toBeGreaterThanOrEqual(8);
+      expect(layout.gap).toBeLessThanOrEqual(24);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+});
+
 test("the public home page exposes the roadmap by keyboard", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Who had the squid?" })).toBeVisible();

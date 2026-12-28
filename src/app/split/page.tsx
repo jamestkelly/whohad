@@ -3,7 +3,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type Currency, precision } from "../../domains/money";
 import { enabled, useAccount } from "../../features/account";
-import { useLanguage, Language, defaultCurrency } from "../../features/language";
+import { useLanguage, defaultCurrency } from "../../features/language";
+import { Header } from "../../features/header";
+import { Select } from "../../ui/select";
 import { Autosave, type SavedBill } from "../../features/autosave";
 import { type Draft, amount, type Item, reconcile, totalOnly } from "../../features/receipt";
 import { Ticket } from "../../features/ticket";
@@ -57,16 +59,15 @@ export default function SplitPage() {
   if (requested === undefined || signedOut) return null;
   if (requested !== null && !initial)
     return (
-      <main className="mx-auto max-w-md px-5 py-10">
-        <Language />
-        <a href="/split" className="underline">
-          {t("newBill")}
-        </a>
-        <h1 className="my-6 text-3xl font-semibold">
-          {failed ? t("unavailable") : uid || session.loading ? t("opening") : t("signInFirst")}
-        </h1>
-        {failed ? <p>{t("checkLink")}</p> : !uid && session.login()}
-      </main>
+      <>
+        <Header navigation />
+        <main className="mx-auto max-w-md px-5 pb-10">
+          <h1 className="my-6 text-3xl font-semibold">
+            {failed ? t("unavailable") : uid || session.loading ? t("opening") : t("signInFirst")}
+          </h1>
+          {failed ? <p>{t("checkLink")}</p> : !uid && session.login()}
+        </main>
+      </>
     );
   return <Editor initial={initial} session={session} />;
 }
@@ -176,321 +177,305 @@ function Editor({
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-5 pb-16 sm:px-10 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-4">
-        <a
-          href="/"
-          className="flex min-h-11 items-center gap-2 text-xl font-[650] tracking-tighter"
-        >
-          <span
-            aria-hidden="true"
-            className="size-8 bg-[url('./icon.svg')] bg-contain dark:invert"
-          />
-          WhoHad
-        </a>
-        {account && (
-          <nav className="flex flex-wrap gap-4 text-sm font-medium [&_a]:py-3 [&_a:hover]:underline">
-            <a href="/split">{t("newBill")}</a>
-            <a href="/bills">{t("myBills")}</a>
-            <a href="/account">{t("account")}</a>
-          </nav>
-        )}
-        <Language />
-        <select
+    <>
+      <Header navigation={Boolean(account)}>
+        <Select
           aria-label={t("currency")}
-          className="min-h-11 rounded-full border border-border bg-background px-3 font-mono"
           value={currency}
           onChange={(e) => setCurrency(e.target.value as Currency)}
         >
           {Object.keys(precision).map((code) => (
             <option key={code}>{code}</option>
           ))}
-        </select>
-      </header>
-      <h1 className="sr-only">{t("split")}</h1>
-      <input
-        aria-label={t("title")}
-        className="mt-6 min-h-12 w-full min-w-0 bg-transparent text-3xl font-semibold tracking-tight placeholder:text-muted-foreground sm:text-4xl"
-        maxLength={100}
-        placeholder={t("untitled")}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-      />
-      <details className="my-3">
-        <summary className="min-h-11 cursor-pointer py-2 font-medium">{t("details")}</summary>
-        <div className="grid min-w-0 gap-4 py-3 sm:grid-cols-2">
-          <TextInput label={t("location")} value={location} onValueChange={setLocation} />
-          <label className="grid gap-2 text-sm font-medium">
-            Date
-            <input
-              className="h-12 min-w-0 rounded-lg border border-muted-foreground bg-background px-3"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
-          <label className="grid gap-2 text-sm font-medium sm:col-span-2">
-            Description
-            <textarea
-              maxLength={500}
-              className="rounded-lg border border-muted-foreground bg-background p-3"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          <p className="text-sm text-muted-foreground sm:col-span-2">{t("privacy")}</p>
-        </div>
-      </details>
-      {account ? (
-        <Autosave
-          account={account}
-          draft={draft}
-          initial={initial}
-          guest={guest || Boolean(returned)}
-          restore={restore}
+        </Select>
+      </Header>
+      <main className="mx-auto box-content max-w-[66rem] px-5 pb-16 sm:px-10 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
+        <h1 className="sr-only">{t("split")}</h1>
+        <input
+          aria-label={t("title")}
+          className="mt-6 min-h-12 w-full min-w-0 bg-transparent text-3xl font-semibold tracking-tight placeholder:text-muted-foreground sm:text-4xl"
+          maxLength={100}
+          placeholder={t("untitled")}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
         />
-      ) : (
-        <>
-          <p className="mb-3 text-sm text-muted-foreground">{t("guestWarning")}</p>
-          {enabled && (
-            <details className="mb-5" open={returned ? true : undefined}>
-              <summary className="min-h-11 cursor-pointer py-2 font-medium">
-                {t("signInSave")}
-              </summary>
-              {login(draft)}
-            </details>
-          )}
-        </>
-      )}
-      <div className="grid items-start gap-10 md:grid-cols-[1fr_20rem] lg:gap-16">
-        <div className="min-w-0">
-          <div className="mb-6 flex gap-2">
-            <button
-              type="button"
-              className={pill}
-              aria-pressed={!equal}
-              onClick={() => setEqual(false)}
-            >
-              {t("byItem")}
-            </button>
-            <button
-              type="button"
-              className={pill}
-              aria-pressed={equal}
-              onClick={() => setEqual(true)}
-            >
-              {t("equally")}
-            </button>
+        <details className="my-3">
+          <summary className="min-h-11 cursor-pointer py-2 font-medium">{t("details")}</summary>
+          <div className="grid min-w-0 gap-4 py-3 sm:grid-cols-2">
+            <TextInput label={t("location")} value={location} onValueChange={setLocation} />
+            <label className="grid gap-2 text-sm font-medium">
+              Date
+              <input
+                className="h-12 min-w-0 rounded-lg border border-muted-foreground bg-background px-3"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </label>
+            <label className="grid gap-2 text-sm font-medium sm:col-span-2">
+              Description
+              <textarea
+                maxLength={500}
+                className="rounded-lg border border-muted-foreground bg-background p-3"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+            <p className="text-sm text-muted-foreground sm:col-span-2">{t("privacy")}</p>
           </div>
-          {equal && !people.length && (
-            <div className="mb-5 grid gap-2">
-              <AmountInput label={t("headcount")} value={count} onValueChange={setCount} />
-              <p className="text-sm text-muted-foreground">{t("orNames")}</p>
-            </div>
-          )}
-          <h2 className={heading}>{t("who")}</h2>
-          <form
-            className="mt-4 grid grid-cols-[1fr_auto] items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!name.trim() || duplicate) return;
-              setPeople([...people, name.trim()]);
-              setName("");
-              event.currentTarget.querySelector("input")?.focus();
-            }}
-          >
-            <TextInput label={t("name")} value={name} onValueChange={setName} />
-            <button type="submit" className={primary} disabled={!name.trim() || duplicate}>
-              {t("addPerson")}
-            </button>
-          </form>
-          {duplicate && (
-            <p role="status" className="mt-2 text-sm">
-              {t("duplicate")}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {people.map((person) => (
-              <button
-                key={person}
-                type="button"
-                className={`${pill} wrap-anywhere`}
-                aria-label={t("removePerson", { name: person })}
-                onClick={() => removePerson(person)}
-              >
-                {person}{" "}
-                <span aria-hidden="true" className="ml-1">
-                  ×
-                </span>
-              </button>
-            ))}
-          </div>
-          <div hidden={totalOnly(draft)}>
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
-              <h2 className={heading}>{t("items")}</h2>
-            </div>
-            <p className="mt-3 text-sm text-muted-foreground">
-              {equal ? t("equalHelp") : t("itemHelp")}
-            </p>
-            {items.map((item, index) => {
-              function update(change: Partial<Item>) {
-                setItems(items.map((row) => (row === item ? { ...row, ...change } : row)));
-              }
-              return (
-                <section
-                  key={item.id}
-                  aria-label={t("numbered", { n: index + 1 })}
-                  className="grid gap-4 border-b border-border py-6"
-                >
-                  <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
-                    <TextInput
-                      label={t("itemName")}
-                      value={item.name}
-                      onValueChange={(name) => update({ name })}
-                    />
-                    <AmountInput
-                      label={t("price")}
-                      value={item.price}
-                      onValueChange={(price) => update({ price })}
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    {t("quantity")}
-                    <button
-                      type="button"
-                      className={pill}
-                      aria-label={t("decrease")}
-                      disabled={item.units.length === 1}
-                      onClick={() => update({ units: item.units.slice(0, -1) })}
-                    >
-                      −
-                    </button>
-                    <span className="min-w-5 text-center font-mono tabular-nums">
-                      {item.units.length}
-                    </span>
-                    <button
-                      type="button"
-                      className={pill}
-                      aria-label={t("increase")}
-                      onClick={() =>
-                        update({
-                          units: [...item.units, { id: nextId.current++, participants: [] }],
-                        })
-                      }
-                    >
-                      +
-                    </button>
-                    {items.length > 1 && (
-                      <button
-                        type="button"
-                        className="ml-auto min-h-11 underline underline-offset-4"
-                        onClick={() => setItems(items.filter((row) => row !== item))}
-                      >
-                        {t("remove")}
-                      </button>
-                    )}
-                  </div>
-                  {!equal &&
-                    people.length > 0 &&
-                    item.units.map((unit, position) => (
-                      <fieldset key={unit.id} className="min-w-0">
-                        <legend className="mb-2 text-sm font-medium wrap-anywhere">
-                          {item.name.trim() || t("serving")} {position + 1}
-                        </legend>
-                        <div className="flex flex-wrap gap-2">
-                          {people.map((person) => (
-                            <button
-                              type="button"
-                              className={`${pill} wrap-anywhere`}
-                              key={person}
-                              aria-pressed={unit.participants.includes(person)}
-                              onClick={() => {
-                                const participants = unit.participants.includes(person)
-                                  ? unit.participants.filter((p) => p !== person)
-                                  : [...unit.participants, person];
-                                update({
-                                  units: item.units.map((row) =>
-                                    row === unit ? { ...unit, participants } : row,
-                                  ),
-                                });
-                              }}
-                            >
-                              {person}
-                            </button>
-                          ))}
-                        </div>
-                      </fieldset>
-                    ))}
-                </section>
-              );
-            })}
-            <button
-              type="button"
-              className={`${pill} mt-5 w-full`}
-              onClick={() => setItems([...items, blankItem(nextId.current++)])}
-            >
-              {t("addItem")}
-            </button>
-          </div>
-        </div>
-        <section className="grid min-w-0 gap-5 rounded-xl border border-border p-5 shadow-raised md:sticky md:top-6">
-          <h2 className={heading}>{t("summary")}</h2>
-          {!totalOnly(draft) && (
-            <AmountInput label={t("fee")} value={rate} onValueChange={setRate} />
-          )}
-          {result.total !== undefined && !result.rows && (
-            <dl className="grid grid-cols-[1fr_auto] gap-2 border-y border-dashed border-border py-4 text-sm [&_dd]:text-right [&_dd]:font-mono [&_dd]:tabular-nums">
-              <dt>{t("subtotal")}</dt>
-              <dd>{dollars(result.subtotal)}</dd>
-              <dt>{t("surcharge")}</dt>
-              <dd>{dollars(result.total - result.subtotal)}</dd>
-              <dt className="font-semibold">Total</dt>
-              <dd className="font-semibold">{dollars(result.total)}</dd>
-            </dl>
-          )}
-          <AmountInput
-            label={t("receiptTotal", { currency })}
-            value={receipt}
-            onValueChange={setReceipt}
+        </details>
+        {account ? (
+          <Autosave
+            account={account}
+            draft={draft}
+            initial={initial}
+            guest={guest || Boolean(returned)}
+            restore={restore}
           />
-          <div role="status" className="grid gap-2 text-sm">
-            {result.error ?? <Ticket draft={draft} />}
-          </div>
-          <button type="button" disabled={!summary} className={primary} onClick={copySummary}>
-            {t("copy")}
-          </button>
-          {summary && (
-            <button
-              type="button"
-              className={pill}
-              onClick={async () => {
-                if (!navigator.share) return window.print();
-                try {
-                  await navigator.share({ text: summary });
-                } catch (error) {
-                  if (!(error instanceof Error && error.name === "AbortError")) await copySummary();
-                }
+        ) : (
+          <>
+            <p className="mb-3 text-sm text-muted-foreground">{t("guestWarning")}</p>
+            {enabled && (
+              <details className="mb-5" open={returned ? true : undefined}>
+                <summary className="min-h-11 cursor-pointer py-2 font-medium">
+                  {t("signInSave")}
+                </summary>
+                {login(draft)}
+              </details>
+            )}
+          </>
+        )}
+        <div className="grid items-start gap-10 md:grid-cols-[1fr_20rem] lg:gap-16">
+          <div className="min-w-0">
+            <div className="mb-6 flex gap-2">
+              <button
+                type="button"
+                className={pill}
+                aria-pressed={!equal}
+                onClick={() => setEqual(false)}
+              >
+                {t("byItem")}
+              </button>
+              <button
+                type="button"
+                className={pill}
+                aria-pressed={equal}
+                onClick={() => setEqual(true)}
+              >
+                {t("equally")}
+              </button>
+            </div>
+            {equal && !people.length && (
+              <div className="mb-5 grid gap-2">
+                <AmountInput label={t("headcount")} value={count} onValueChange={setCount} />
+                <p className="text-sm text-muted-foreground">{t("orNames")}</p>
+              </div>
+            )}
+            <h2 className={heading}>{t("who")}</h2>
+            <form
+              className="mt-4 grid grid-cols-[1fr_auto] items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!name.trim() || duplicate) return;
+                setPeople([...people, name.trim()]);
+                setName("");
+                event.currentTarget.querySelector("input")?.focus();
               }}
             >
-              {t("share")}
-            </button>
-          )}
-          {copy && copy.text === summary && (
-            <div role="status" className="text-sm">
-              {copy.success ? (
-                t("copied")
-              ) : (
-                <>
-                  <p>{t("manualCopy")}</p>
-                  <pre className="mt-2 whitespace-pre-wrap wrap-anywhere select-all">
-                    {copy.text}
-                  </pre>
-                </>
-              )}
+              <TextInput label={t("name")} value={name} onValueChange={setName} />
+              <button type="submit" className={primary} disabled={!name.trim() || duplicate}>
+                {t("addPerson")}
+              </button>
+            </form>
+            {duplicate && (
+              <p role="status" className="mt-2 text-sm">
+                {t("duplicate")}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {people.map((person) => (
+                <button
+                  key={person}
+                  type="button"
+                  className={`${pill} wrap-anywhere`}
+                  aria-label={t("removePerson", { name: person })}
+                  onClick={() => removePerson(person)}
+                >
+                  {person}{" "}
+                  <span aria-hidden="true" className="ml-1">
+                    ×
+                  </span>
+                </button>
+              ))}
             </div>
-          )}
-        </section>
-      </div>
-    </main>
+            <div hidden={totalOnly(draft)}>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+                <h2 className={heading}>{t("items")}</h2>
+              </div>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {equal ? t("equalHelp") : t("itemHelp")}
+              </p>
+              {items.map((item, index) => {
+                function update(change: Partial<Item>) {
+                  setItems(items.map((row) => (row === item ? { ...row, ...change } : row)));
+                }
+                return (
+                  <section
+                    key={item.id}
+                    aria-label={t("numbered", { n: index + 1 })}
+                    className="grid gap-4 border-b border-border py-6"
+                  >
+                    <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
+                      <TextInput
+                        label={t("itemName")}
+                        value={item.name}
+                        onValueChange={(name) => update({ name })}
+                      />
+                      <AmountInput
+                        label={t("price")}
+                        value={item.price}
+                        onValueChange={(price) => update({ price })}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      {t("quantity")}
+                      <button
+                        type="button"
+                        className={pill}
+                        aria-label={t("decrease")}
+                        disabled={item.units.length === 1}
+                        onClick={() => update({ units: item.units.slice(0, -1) })}
+                      >
+                        −
+                      </button>
+                      <span className="min-w-5 text-center font-mono tabular-nums">
+                        {item.units.length}
+                      </span>
+                      <button
+                        type="button"
+                        className={pill}
+                        aria-label={t("increase")}
+                        onClick={() =>
+                          update({
+                            units: [...item.units, { id: nextId.current++, participants: [] }],
+                          })
+                        }
+                      >
+                        +
+                      </button>
+                      {items.length > 1 && (
+                        <button
+                          type="button"
+                          className="ml-auto min-h-11 underline underline-offset-4"
+                          onClick={() => setItems(items.filter((row) => row !== item))}
+                        >
+                          {t("remove")}
+                        </button>
+                      )}
+                    </div>
+                    {!equal &&
+                      people.length > 0 &&
+                      item.units.map((unit, position) => (
+                        <fieldset key={unit.id} className="min-w-0">
+                          <legend className="mb-2 text-sm font-medium wrap-anywhere">
+                            {item.name.trim() || t("serving")} {position + 1}
+                          </legend>
+                          <div className="flex flex-wrap gap-2">
+                            {people.map((person) => (
+                              <button
+                                type="button"
+                                className={`${pill} wrap-anywhere`}
+                                key={person}
+                                aria-pressed={unit.participants.includes(person)}
+                                onClick={() => {
+                                  const participants = unit.participants.includes(person)
+                                    ? unit.participants.filter((p) => p !== person)
+                                    : [...unit.participants, person];
+                                  update({
+                                    units: item.units.map((row) =>
+                                      row === unit ? { ...unit, participants } : row,
+                                    ),
+                                  });
+                                }}
+                              >
+                                {person}
+                              </button>
+                            ))}
+                          </div>
+                        </fieldset>
+                      ))}
+                  </section>
+                );
+              })}
+              <button
+                type="button"
+                className={`${pill} mt-5 w-full`}
+                onClick={() => setItems([...items, blankItem(nextId.current++)])}
+              >
+                {t("addItem")}
+              </button>
+            </div>
+          </div>
+          <section className="grid min-w-0 gap-5 rounded-xl border border-border p-5 shadow-raised md:sticky md:top-6">
+            <h2 className={heading}>{t("summary")}</h2>
+            {!totalOnly(draft) && (
+              <AmountInput label={t("fee")} value={rate} onValueChange={setRate} />
+            )}
+            {result.total !== undefined && !result.rows && (
+              <dl className="grid grid-cols-[1fr_auto] gap-2 border-y border-dashed border-border py-4 text-sm [&_dd]:text-right [&_dd]:font-mono [&_dd]:tabular-nums">
+                <dt>{t("subtotal")}</dt>
+                <dd>{dollars(result.subtotal)}</dd>
+                <dt>{t("surcharge")}</dt>
+                <dd>{dollars(result.total - result.subtotal)}</dd>
+                <dt className="font-semibold">Total</dt>
+                <dd className="font-semibold">{dollars(result.total)}</dd>
+              </dl>
+            )}
+            <AmountInput
+              label={t("receiptTotal", { currency })}
+              value={receipt}
+              onValueChange={setReceipt}
+            />
+            <div role="status" className="grid gap-2 text-sm">
+              {result.error ?? <Ticket draft={draft} />}
+            </div>
+            <button type="button" disabled={!summary} className={primary} onClick={copySummary}>
+              {t("copy")}
+            </button>
+            {summary && (
+              <button
+                type="button"
+                className={pill}
+                onClick={async () => {
+                  if (!navigator.share) return window.print();
+                  try {
+                    await navigator.share({ text: summary });
+                  } catch (error) {
+                    if (!(error instanceof Error && error.name === "AbortError"))
+                      await copySummary();
+                  }
+                }}
+              >
+                {t("share")}
+              </button>
+            )}
+            {copy && copy.text === summary && (
+              <div role="status" className="text-sm">
+                {copy.success ? (
+                  t("copied")
+                ) : (
+                  <>
+                    <p>{t("manualCopy")}</p>
+                    <pre className="mt-2 whitespace-pre-wrap wrap-anywhere select-all">
+                      {copy.text}
+                    </pre>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+    </>
   );
 }

@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 @media print {
+  body:has(article) > header {
+    display: none;
+  }
   body:has(article)
     :is(main, section, div, header, fieldset, form)
     > :not(article, article *, :has(article)) {

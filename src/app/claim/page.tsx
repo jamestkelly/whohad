@@ -2,7 +2,8 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 import { Ticket } from "../../features/ticket";
-import { Language, useLanguage } from "../../features/language";
+import { useLanguage } from "../../features/language";
+import { Header } from "../../features/header";
 
 type Bills = typeof import("../../data/bills");
 type Invitation = Awaited<ReturnType<Bills["readInvitation"]>>;
@@ -21,14 +22,13 @@ export default function ClaimPage() {
     return () => window.removeEventListener("hashchange", readLink);
   }, []);
   return (
-    <main className="mx-auto max-w-md px-5 py-10 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
-      <Language />
-      <a className="ml-4 text-xl font-semibold" href="/">
-        WhoHad
-      </a>
-      <h1 className="my-6 text-4xl font-semibold tracking-tight">{t("shared")}</h1>
-      {id !== undefined && <Guest key={id} id={id} />}
-    </main>
+    <>
+      <Header />
+      <main className="mx-auto max-w-md px-5 pb-10 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
+        <h1 className="my-6 text-4xl font-semibold tracking-tight">{t("shared")}</h1>
+        {id !== undefined && <Guest key={id} id={id} />}
+      </main>
+    </>
   );
 }
 

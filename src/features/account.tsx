@@ -13,7 +13,7 @@ export const enabled =
   process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" ||
   Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID);
 const pending = "whohad:google-draft";
-import { Language, useLanguage } from "./language";
+import { useLanguage } from "./language";
 
 function googleError(error: unknown) {
   switch (error instanceof Error && "code" in error ? error.code : "") {
@@ -165,7 +165,9 @@ function Login({ client, draft }: { client: Bills; draft?: Draft }) {
           <p>Local emulator · Use test accounts and synthetic bills only.</p>
         )}
         <p>{t("loginNotice")}</p>
-        <p role="status">{busy ? t("working") : message && t(message)}</p>
+        <p role="status" className="empty:hidden">
+          {busy ? t("working") : message && t(message)}
+        </p>
         {message === "blocked" && (
           <>
             {draft && <p>{t("temporary")}</p>}
@@ -196,19 +198,6 @@ function Login({ client, draft }: { client: Bills; draft?: Draft }) {
         </div>
       </fieldset>
     </form>
-  );
-}
-
-export function Navigation() {
-  const { t } = useLanguage();
-  return (
-    <nav className="flex flex-wrap items-center gap-x-5 border-b border-border py-2 text-sm font-medium [&_a]:py-3 [&_a:hover]:underline">
-      <a href="/">WhoHad</a>
-      <a href="/split">{t("newBill")}</a>
-      <a href="/bills">{t("myBills")}</a>
-      <a href="/account">{t("account")}</a>
-      <Language />
-    </nav>
   );
 }
 

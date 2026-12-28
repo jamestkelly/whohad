@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { precision, type Currency } from "../domains/money";
 import { languages } from "./messages";
+import { Select } from "../ui/select";
 
 function current() {
   try {
@@ -30,9 +31,8 @@ export function Language() {
   }, [key]);
   return (
     <>
-      <select
+      <Select
         aria-label={t("language")}
-        className="min-h-11 rounded-full border border-border bg-background px-3 text-sm"
         value={key}
         onChange={(e) => {
           try {
@@ -46,7 +46,7 @@ export function Language() {
       >
         <option value="en">English</option>
         <option value="fr">Français</option>
-      </select>
+      </Select>
       {failed && <p role="status">{t("storage")}</p>}
     </>
   );
@@ -74,10 +74,14 @@ export function Preferences() {
   return (
     <section className="mb-6 grid gap-3 border-b border-border pb-6">
       <h2 className="text-xl font-semibold">{t("device")}</h2>
-      <label className="flex flex-wrap items-center justify-between gap-2">
+      <label
+        htmlFor="default-currency"
+        className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium"
+      >
         {t("defaultCurrency")}
-        <select
-          className="min-h-11 rounded-full border border-border bg-background px-3"
+        <Select
+          id="default-currency"
+          className="ml-auto w-32"
           value={currency}
           onChange={(e) => {
             try {
@@ -91,12 +95,16 @@ export function Preferences() {
           {Object.keys(precision).map((c) => (
             <option key={c}>{c}</option>
           ))}
-        </select>
+        </Select>
       </label>
-      <label className="flex flex-wrap items-center justify-between gap-2">
+      <label
+        htmlFor="appearance"
+        className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium"
+      >
         {t("theme")}
-        <select
-          className="min-h-11 rounded-full border border-border bg-background px-3"
+        <Select
+          id="appearance"
+          className="ml-auto w-32"
           value={theme}
           onChange={(e) => {
             try {
@@ -111,7 +119,7 @@ export function Preferences() {
           <option value="system">{t("system")}</option>
           <option value="light">{t("light")}</option>
           <option value="dark">{t("dark")}</option>
-        </select>
+        </Select>
       </label>
       {failed && <p role="status">{t("storage")}</p>}
     </section>
