@@ -33,7 +33,9 @@ if (local && !["localhost", "127.0.0.1"].includes(location.hostname)) {
 const projectId = local ? "demo-whohad" : process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 const app = initializeApp({
   projectId,
-  authDomain: `${projectId}.firebaseapp.com`,
+  authDomain: local
+    ? "demo-whohad.firebaseapp.com"
+    : process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || `${projectId}.firebaseapp.com`,
   apiKey: local ? "demo-whohad" : process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
 });
 const auth = initializeAuth(app, { persistence: inMemoryPersistence });
