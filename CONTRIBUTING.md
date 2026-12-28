@@ -16,6 +16,18 @@ Run `git diff --check` and `git diff --cached --check`, and open changed relativ
 
 Use fictional names, amounts and receipts in examples. Report security problems privately via [GitHub security advisories](https://github.com/jamestkelly/whohad/security/advisories/new).
 
+## Preview deployments
+
+Vercel builds the `jamestkelly/whohad` project through its GitHub integration. Open the Vercel check on a pull request to find its preview. Verify the commit matches the PR head, then check the page on a narrow screen. If the preview requires sign-in, ask a maintainer to review it. Local checks work without Vercel access.
+
+| Environment | Source | Data and access |
+| --- | --- | --- |
+| Development | Local checkout | Use synthetic data. Keep `.env.local` and `.vercel` out of Git. |
+| Preview | PR branch | Use synthetic data and isolated test services only. Review unfamiliar fork code before authorising a deployment. |
+| Production | `main` | Scope any future production credentials to Production only. |
+
+The landing page needs no application credentials. Keep deployment tokens out of PR workflows. Vercel deployments and GitHub releases run independently: a documentation change can deploy without creating a version tag.
+
 ## Releases
 
 Use a Conventional Commit title for the PR because GitHub uses it for the squash commit. After a successful build on `main`, semantic-release considers all commits since the last release. The highest applicable change wins:
