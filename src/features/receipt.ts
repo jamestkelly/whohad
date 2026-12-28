@@ -8,6 +8,14 @@ export type Item = {
   units: { id: number; participants: string[] }[];
 };
 
+export type Draft = {
+  people: string[];
+  items: Item[];
+  equal: boolean;
+  rate: string;
+  receipt: string;
+};
+
 export function dollars(minor: number) {
   const digits = String(minor).padStart(3, "0");
   return `$${digits.slice(0, -2)}.${digits.slice(-2)}`;
