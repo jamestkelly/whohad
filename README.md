@@ -12,7 +12,9 @@ If your browser blocks the Google pop-up, choose **Continue in this tab**. WhoHa
 
 ### Invite guests
 
-Add people and named items, leave the servings guests will claim unassigned and turn off equal splitting. Save a draft, select **Invite guests** beside that copy and share the link privately. Anyone with it can see participant names, available servings and claims, and can claim as any participant without signing in. The first claim for a serving wins.
+Choose the bill currency before entering prices. Changing it does not convert amounts. Enter a title, date, location and description if useful. For an equal split, enter the total and headcount or add names. For item splits, leave servings guests will claim unassigned.
+
+Save a draft, select **Invite guests** beside that copy and share the link privately. Anyone with a new link can see the full shared bill, including all entered details, prices, assignments and totals, and can claim as any participant without signing in. Earlier links keep their original limited view. The first claim for a serving wins.
 
 Select **Refresh claims** to see changes. **Revoke link** stops new claims and guest access immediately. Links expire after 24 hours. **Apply claims** opens the saved bill with the reviewed claims in your editor. Correct any mistakes and save a new draft to keep the changes or issue a fresh link.
 

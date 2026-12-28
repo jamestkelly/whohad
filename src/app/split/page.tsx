@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { type Currency, precision } from "../../domains/money";
 import { History } from "../../features/history";
-import { type Draft, dollars, type Item, reconcile } from "../../features/receipt";
+import { type Draft, amount, type Item, reconcile, totalOnly } from "../../features/receipt";
+import { Ticket } from "../../features/ticket";
 import { AmountInput } from "../../ui/amount-input";
 import { TextInput } from "../../ui/text-input";
 
@@ -20,6 +22,15 @@ function blankItem(id: number): Item {
 }
 
 export default function SplitPage() {
+  const [title, setTitle] = useState("");
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
+  const [date, setDate] = useState("");
+  const [currency, setCurrency] = useState<Currency>("AUD");
+  const [count, setCount] = useState("");
+  useEffect(() => {
+    setDate(new Date().toLocaleDateString("sv-SE"));
+  }, []);
   const [people, setPeople] = useState<string[]>([]);
   const [name, setName] = useState("");
   const nextId = useRef(1);
@@ -28,11 +39,31 @@ export default function SplitPage() {
   const [rate, setRate] = useState("");
   const [receipt, setReceipt] = useState("");
   const [copy, setCopy] = useState<{ text: string; success: boolean }>();
-  const result = reconcile(people, items, equal, rate, receipt);
+  const draft = {
+    title,
+    location,
+    description,
+    date,
+    currency,
+    count,
+    people,
+    items,
+    equal,
+    rate,
+    receipt,
+  };
+  const result = reconcile(draft);
+  const dollars = (value: number) => amount(value, currency);
   const summary = "summary" in result ? result.summary : undefined;
   const duplicate = people.some((person) => person.toLowerCase() === name.trim().toLowerCase());
 
   function restore(draft?: Draft) {
+    setTitle(draft?.title ?? "");
+    setLocation(draft?.location ?? "");
+    setDescription(draft?.description ?? "");
+    setDate(draft?.date ?? new Date().toLocaleDateString("sv-SE"));
+    setCount(draft?.count ?? "");
+    setCurrency(draft?.currency ?? "AUD");
     const rows = draft?.items ?? [blankItem(0)];
     nextId.current = rows.reduce(
       (max, item) => item.units.reduce((n, unit) => Math.max(n, unit.id + 1), max),
@@ -84,19 +115,88 @@ export default function SplitPage() {
           />
           WhoHad
         </a>
-        <span className="font-mono text-sm text-muted-foreground">AUD</span>
+        <select
+          aria-label="Bill currency"
+          className="min-h-11 rounded-full border border-border bg-background px-3 font-mono"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value as Currency)}
+        >
+          {Object.keys(precision).map((code) => (
+            <option key={code}>{code}</option>
+          ))}
+        </select>
       </header>
-      <h1 className="mt-9 text-5xl font-semibold tracking-[-0.065em]">Split a bill</h1>
+      <h1 className="sr-only">Split a bill</h1>
+      <input
+        aria-label="Bill title"
+        className="mt-6 min-h-12 w-full min-w-0 bg-transparent text-3xl font-semibold tracking-tight placeholder:text-muted-foreground sm:text-4xl"
+        maxLength={100}
+        placeholder="Untitled bill"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <details className="my-3">
+        <summary className="min-h-11 cursor-pointer py-2 font-medium">Bill details</summary>
+        <div className="grid min-w-0 gap-4 py-3 sm:grid-cols-2">
+          <TextInput label="Location" value={location} onValueChange={setLocation} />
+          <label className="grid gap-2 text-sm font-medium">
+            Date
+            <input
+              className="h-12 min-w-0 rounded-lg border border-muted-foreground bg-background px-3"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+          <label className="grid gap-2 text-sm font-medium sm:col-span-2">
+            Description
+            <textarea
+              maxLength={500}
+              className="rounded-lg border border-muted-foreground bg-background p-3"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </label>
+          <p className="text-sm text-muted-foreground sm:col-span-2">
+            Shared receipts and new guest links include all bill details. Changing currency does not
+            convert prices.
+          </p>
+        </div>
+      </details>
       <p className="mt-3 mb-9 text-sm text-muted-foreground">
         {historyEnabled
           ? "Save a draft in Bill history or copy the summary before leaving."
           : "This bill stays on this page. Copy the summary before leaving."}
       </p>
-      {historyEnabled && (
-        <History draft={{ people, items, equal, rate, receipt }} restore={restore} />
-      )}
+      {historyEnabled && <History draft={draft} restore={restore} />}
       <div className="grid items-start gap-10 md:grid-cols-[1fr_20rem] lg:gap-16">
         <div className="min-w-0">
+          <div className="mb-6 flex gap-2">
+            <button
+              type="button"
+              className={pill}
+              aria-pressed={!equal}
+              onClick={() => setEqual(false)}
+            >
+              By item
+            </button>
+            <button
+              type="button"
+              className={pill}
+              aria-pressed={equal}
+              onClick={() => setEqual(true)}
+            >
+              Equally
+            </button>
+          </div>
+          {equal && !people.length && (
+            <div className="mb-5 grid gap-2">
+              <AmountInput label="Number of people" value={count} onValueChange={setCount} />
+              <p className="text-sm text-muted-foreground">
+                Or add names instead. Enter the final total below.
+              </p>
+            </div>
+          )}
           <h2 className={heading}>Who’s sharing?</h2>
           <form
             className="mt-4 grid grid-cols-[1fr_auto] items-end gap-3"
@@ -134,134 +234,122 @@ export default function SplitPage() {
               </button>
             ))}
           </div>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
-            <h2 className={heading}>Items</h2>
-            <div className="flex gap-1">
-              <button
-                type="button"
-                className={pill}
-                aria-pressed={!equal}
-                onClick={() => setEqual(false)}
-              >
-                By item
-              </button>
-              <button
-                type="button"
-                className={pill}
-                aria-pressed={equal}
-                onClick={() => setEqual(true)}
-              >
-                Equally
-              </button>
+          <div hidden={totalOnly(draft)}>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+              <h2 className={heading}>Items</h2>
             </div>
-          </div>
-          <p className="mt-3 text-sm text-muted-foreground">
-            {equal
-              ? "Everyone shares the final total equally."
-              : "Tap everyone who shared each serving."}
-          </p>
-          {items.map((item, index) => {
-            function update(change: Partial<Item>) {
-              setItems(items.map((row) => (row === item ? { ...row, ...change } : row)));
-            }
-            return (
-              <section
-                key={item.id}
-                aria-label={`Item ${index + 1}`}
-                className="grid gap-4 border-b border-border py-6"
-              >
-                <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
-                  <TextInput
-                    label="Item name"
-                    value={item.name}
-                    onValueChange={(name) => update({ name })}
-                  />
-                  <AmountInput
-                    label="Unit price"
-                    value={item.price}
-                    onValueChange={(price) => update({ price })}
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  Quantity
-                  <button
-                    type="button"
-                    className={pill}
-                    aria-label="Decrease quantity"
-                    disabled={item.units.length === 1}
-                    onClick={() => update({ units: item.units.slice(0, -1) })}
-                  >
-                    −
-                  </button>
-                  <span className="min-w-5 text-center font-mono tabular-nums">
-                    {item.units.length}
-                  </span>
-                  <button
-                    type="button"
-                    className={pill}
-                    aria-label="Increase quantity"
-                    onClick={() =>
-                      update({ units: [...item.units, { id: nextId.current++, participants: [] }] })
-                    }
-                  >
-                    +
-                  </button>
-                  {items.length > 1 && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {equal
+                ? "Everyone shares the final total equally."
+                : "Tap everyone who shared each serving."}
+            </p>
+            {items.map((item, index) => {
+              function update(change: Partial<Item>) {
+                setItems(items.map((row) => (row === item ? { ...row, ...change } : row)));
+              }
+              return (
+                <section
+                  key={item.id}
+                  aria-label={`Item ${index + 1}`}
+                  className="grid gap-4 border-b border-border py-6"
+                >
+                  <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
+                    <TextInput
+                      label="Item name"
+                      value={item.name}
+                      onValueChange={(name) => update({ name })}
+                    />
+                    <AmountInput
+                      label="Unit price"
+                      value={item.price}
+                      onValueChange={(price) => update({ price })}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    Quantity
                     <button
                       type="button"
-                      className="ml-auto min-h-11 underline underline-offset-4"
-                      onClick={() => setItems(items.filter((row) => row !== item))}
+                      className={pill}
+                      aria-label="Decrease quantity"
+                      disabled={item.units.length === 1}
+                      onClick={() => update({ units: item.units.slice(0, -1) })}
                     >
-                      Remove
+                      −
                     </button>
-                  )}
-                </div>
-                {!equal &&
-                  people.length > 0 &&
-                  item.units.map((unit, position) => (
-                    <fieldset key={unit.id} className="min-w-0">
-                      <legend className="mb-2 text-sm font-medium wrap-anywhere">
-                        {item.name.trim() || "Serving"} {position + 1}
-                      </legend>
-                      <div className="flex flex-wrap gap-2">
-                        {people.map((person) => (
-                          <button
-                            type="button"
-                            className={`${pill} wrap-anywhere`}
-                            key={person}
-                            aria-pressed={unit.participants.includes(person)}
-                            onClick={() => {
-                              const participants = unit.participants.includes(person)
-                                ? unit.participants.filter((p) => p !== person)
-                                : [...unit.participants, person];
-                              update({
-                                units: item.units.map((row) =>
-                                  row === unit ? { ...unit, participants } : row,
-                                ),
-                              });
-                            }}
-                          >
-                            {person}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-                  ))}
-              </section>
-            );
-          })}
-          <button
-            type="button"
-            className={`${pill} mt-5 w-full`}
-            onClick={() => setItems([...items, blankItem(nextId.current++)])}
-          >
-            + Add item
-          </button>
+                    <span className="min-w-5 text-center font-mono tabular-nums">
+                      {item.units.length}
+                    </span>
+                    <button
+                      type="button"
+                      className={pill}
+                      aria-label="Increase quantity"
+                      onClick={() =>
+                        update({
+                          units: [...item.units, { id: nextId.current++, participants: [] }],
+                        })
+                      }
+                    >
+                      +
+                    </button>
+                    {items.length > 1 && (
+                      <button
+                        type="button"
+                        className="ml-auto min-h-11 underline underline-offset-4"
+                        onClick={() => setItems(items.filter((row) => row !== item))}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  {!equal &&
+                    people.length > 0 &&
+                    item.units.map((unit, position) => (
+                      <fieldset key={unit.id} className="min-w-0">
+                        <legend className="mb-2 text-sm font-medium wrap-anywhere">
+                          {item.name.trim() || "Serving"} {position + 1}
+                        </legend>
+                        <div className="flex flex-wrap gap-2">
+                          {people.map((person) => (
+                            <button
+                              type="button"
+                              className={`${pill} wrap-anywhere`}
+                              key={person}
+                              aria-pressed={unit.participants.includes(person)}
+                              onClick={() => {
+                                const participants = unit.participants.includes(person)
+                                  ? unit.participants.filter((p) => p !== person)
+                                  : [...unit.participants, person];
+                                update({
+                                  units: item.units.map((row) =>
+                                    row === unit ? { ...unit, participants } : row,
+                                  ),
+                                });
+                              }}
+                            >
+                              {person}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                </section>
+              );
+            })}
+            <button
+              type="button"
+              className={`${pill} mt-5 w-full`}
+              onClick={() => setItems([...items, blankItem(nextId.current++)])}
+            >
+              + Add item
+            </button>
+          </div>
         </div>
         <section className="grid min-w-0 gap-5 rounded-xl border border-border p-5 shadow-raised md:sticky md:top-6">
           <h2 className={heading}>Summary</h2>
-          <AmountInput label="Surcharge (%)" value={rate} onValueChange={setRate} />
-          {"total" in result && (
+          {!totalOnly(draft) && (
+            <AmountInput label="Surcharge (%)" value={rate} onValueChange={setRate} />
+          )}
+          {result.total !== undefined && !result.rows && (
             <dl className="grid grid-cols-[1fr_auto] gap-2 border-y border-dashed border-border py-4 text-sm [&_dd]:text-right [&_dd]:font-mono [&_dd]:tabular-nums">
               <dt>Subtotal</dt>
               <dd>{dollars(result.subtotal)}</dd>
@@ -271,18 +359,33 @@ export default function SplitPage() {
               <dd className="font-semibold">{dollars(result.total)}</dd>
             </dl>
           )}
-          <AmountInput label="Receipt total (AUD)" value={receipt} onValueChange={setReceipt} />
+          <AmountInput
+            label={`Receipt total (${currency})`}
+            value={receipt}
+            onValueChange={setReceipt}
+          />
           <div role="status" className="grid gap-2 text-sm">
-            {result.error ??
-              result.rows?.map((row) => (
-                <p key={row.name} className="flex flex-wrap justify-between gap-2 wrap-anywhere">
-                  {row.name} <span className="font-mono tabular-nums">{row.amount}</span>
-                </p>
-              ))}
+            {result.error ?? <Ticket draft={draft} />}
           </div>
           <button type="button" disabled={!summary} className={primary} onClick={copySummary}>
             Copy summary
           </button>
+          {summary && (
+            <button
+              type="button"
+              className={pill}
+              onClick={async () => {
+                if (!navigator.share) return window.print();
+                try {
+                  await navigator.share({ text: summary });
+                } catch (error) {
+                  if (!(error instanceof Error && error.name === "AbortError")) await copySummary();
+                }
+              }}
+            >
+              Share receipt
+            </button>
+          )}
           {copy && copy.text === summary && (
             <div role="status" className="text-sm">
               {copy.success ? (

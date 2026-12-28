@@ -120,12 +120,38 @@ export async function openInvitation(billId: string) {
           servings[`s${unit.id}`] = `${item.name.trim()} ${index + 1}`;
       });
     }
-    if (equal || !people.length || !Object.keys(servings).length)
-      throw new Error("Nothing to claim");
+    const {
+      title = "",
+      description = "",
+      location = "",
+      date = "",
+      currency = "AUD",
+      rate,
+      receipt,
+      count = "",
+    } = bill.draft;
     transaction.set(invitation, {
       ownerId: bill.ownerId,
+      draft: {
+        title,
+        description,
+        location,
+        date,
+        currency,
+        rate,
+        receipt,
+        count,
+        people,
+        equal,
+        items: items.map(({ id, name, price, units }) => ({
+          id,
+          name,
+          price,
+          units: units.map(({ id, participants }) => ({ id, participants })),
+        })),
+      },
       people,
-      servings,
+      servings: equal || !people.length ? {} : servings,
       claims: {},
       createdAt: serverTimestamp(),
       revoked: false,
@@ -140,6 +166,7 @@ export async function readInvitation(id: string) {
   const data = (await getDoc(invitationRef(id))).data();
   if (
     !data ||
+    (data.draft !== undefined && !validDraft(data.draft)) ||
     !(data.createdAt instanceof Timestamp) ||
     typeof data.revoked !== "boolean" ||
     !Array.isArray(data.people) ||
@@ -156,6 +183,7 @@ export async function readInvitation(id: string) {
     throw new Error("Invalid invitation");
   return {
     id,
+    draft: data.draft as Draft | undefined,
     people: data.people as string[],
     servings: data.servings as Record<string, string>,
     claims: data.claims as Record<string, string>,

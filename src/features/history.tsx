@@ -23,8 +23,32 @@ function googleError(error: unknown) {
       return "Could not connect to Google. Try again.";
   }
 }
-function snapshot({ people, items, equal, rate, receipt }: Draft) {
-  return JSON.stringify([people, items, equal, rate, receipt]);
+function snapshot({
+  people,
+  items,
+  equal,
+  rate,
+  receipt,
+  title,
+  description,
+  date,
+  location,
+  currency,
+  count,
+}: Draft) {
+  return JSON.stringify([
+    people,
+    items,
+    equal,
+    rate,
+    receipt,
+    title,
+    description,
+    date,
+    location,
+    currency,
+    count,
+  ]);
 }
 const action =
   "min-h-11 rounded-full border border-border px-4 text-sm font-medium hover:border-foreground disabled:opacity-50";
@@ -49,7 +73,11 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
   const dirty =
     current !== saved &&
     Boolean(
-      draft.people.length ||
+      draft.title ||
+        draft.location ||
+        draft.description ||
+        draft.count ||
+        draft.people.length ||
         draft.receipt ||
         draft.rate ||
         draft.items.length > 1 ||
@@ -272,13 +300,6 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
             {entries?.length === 0 && <p>No saved bills yet.</p>}
             {entries?.map((entry) => {
               const invite = sharing?.billId === entry.id ? sharing.invite : undefined;
-              const canInvite =
-                !entry.draft.equal &&
-                entry.draft.people.length > 0 &&
-                entry.draft.items.some(
-                  (item) =>
-                    item.name.trim() && item.units.some((unit) => !unit.participants.length),
-                );
               return (
                 <Fragment key={entry.id}>
                   <button
@@ -291,16 +312,18 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
                       setMessage("");
                     }}
                   >
-                    {entry.draft.items[0].name.trim() || "Untitled bill"}
+                    {entry.draft.title?.trim() ||
+                      entry.draft.items[0].name.trim() ||
+                      "Untitled bill"}
                     <span className="block text-sm text-muted-foreground">
                       {entry.date.toLocaleString()}
                     </span>
                   </button>
-                  {canInvite && !invite && (
+                  {!invite && (
                     <>
                       <p className="text-sm text-muted-foreground">
-                        Anyone with the link can see names and claim unassigned servings as any
-                        participant for 24 hours.
+                        Anyone with a new link can see all bill details and claim available items
+                        for 24 hours.
                       </p>
                       <button
                         type="button"

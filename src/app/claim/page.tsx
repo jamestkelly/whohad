@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
+import { Ticket } from "../../features/ticket";
 
 type Bills = typeof import("../../data/bills");
 type Invitation = Awaited<ReturnType<Bills["readInvitation"]>>;
@@ -22,7 +23,7 @@ export default function ClaimPage() {
       <a className="text-xl font-semibold" href="/">
         WhoHad
       </a>
-      <h1 className="my-6 text-4xl font-semibold tracking-tight">Claim your items</h1>
+      <h1 className="my-6 text-4xl font-semibold tracking-tight">Shared bill</h1>
       {id !== undefined && <Guest key={id} id={id} />}
     </main>
   );
@@ -69,45 +70,50 @@ function Guest({ id }: { id: string }) {
       </p>
       {invite && (
         <>
-          <h2 className="text-xl font-semibold">Who are you?</h2>
-          <div className="flex flex-wrap gap-2">
-            {invite.people.map((person) => (
-              <button
-                key={person}
-                type="button"
-                className={button}
-                aria-pressed={person === name}
-                onClick={() => setName(person)}
-              >
-                {person}
-              </button>
-            ))}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Select your name, then claim each serving once. Ask the host to correct mistakes.
-            Everyone with the link can see claims.
-          </p>
-          {Object.entries(invite.servings).map(([key, label]) => (
-            <div
-              key={key}
-              className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
-            >
-              <span className="font-medium wrap-anywhere">{label}</span>
-              {invite.claims[key] ? (
-                <span className="text-sm wrap-anywhere">Claimed by {invite.claims[key]}</span>
-              ) : (
-                <button
-                  type="button"
-                  className={button}
-                  disabled={!name}
-                  aria-label={`Claim ${label}`}
-                  onClick={() => refresh(key)}
+          {invite.draft && <Ticket draft={invite.draft} />}
+          {Object.keys(invite.servings).length > 0 && (
+            <>
+              <h2 className="text-xl font-semibold">Who are you?</h2>
+              <div className="flex flex-wrap gap-2">
+                {invite.people.map((person) => (
+                  <button
+                    key={person}
+                    type="button"
+                    className={button}
+                    aria-pressed={person === name}
+                    onClick={() => setName(person)}
+                  >
+                    {person}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Select your name, then claim each serving once. Ask the host to correct mistakes.
+                Everyone with the link can see claims.
+              </p>
+              {Object.entries(invite.servings).map(([key, label]) => (
+                <div
+                  key={key}
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
                 >
-                  Claim
-                </button>
-              )}
-            </div>
-          ))}
+                  <span className="font-medium wrap-anywhere">{label}</span>
+                  {invite.claims[key] ? (
+                    <span className="text-sm wrap-anywhere">Claimed by {invite.claims[key]}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={button}
+                      disabled={!name}
+                      aria-label={`Claim ${label}`}
+                      onClick={() => refresh(key)}
+                    >
+                      Claim
+                    </button>
+                  )}
+                </div>
+              ))}
+            </>
+          )}
           <p className="text-sm text-muted-foreground">
             Link expires {invite.expires.toLocaleString()}.
           </p>
