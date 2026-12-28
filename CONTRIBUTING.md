@@ -2,7 +2,13 @@
 
 Pick an [issue](https://github.com/jamestkelly/whohad/issues) and comment before starting to avoid duplicate work. Fork the repo, branch from `main` (for example `feat/2-app-scaffold`), and keep each pull request focused on one outcome. Include `Closes #N`, describe how you verified it and flag any remaining gaps.
 
-Follow the [local setup](README.md) and check the home page at a narrow width in light and dark modes. Tab through GitHub to View roadmap and confirm it opens the public project. Stop the development server before running `pnpm build` and `pnpm start` to repeat the check against the production build. Automated tests are tracked in [#4](https://github.com/jamestkelly/whohad/issues/4).
+Follow the [local setup](README.md). Run `pnpm check` before opening a PR. To run the checks individually:
+
+- `pnpm format:check` checks formatting. Run `pnpm format` to apply Biome's changes.
+- `pnpm lint` reports code issues and fails on warnings.
+- `pnpm typecheck` generates Next.js route types and checks TypeScript without emitting JavaScript.
+
+For UI changes, check the home page at a narrow width in light and dark modes. Tab through GitHub to View roadmap and confirm it opens the public project. Stop the development server before running `pnpm build` and `pnpm start` to repeat the check against the production build. Automated tests are tracked in [#4](https://github.com/jamestkelly/whohad/issues/4).
 
 Run `git diff --check` and `git diff --cached --check`, and open changed relative links. No dependency install or hosted account is required for documentation.
 
