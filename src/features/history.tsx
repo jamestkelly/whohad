@@ -4,6 +4,23 @@ import type { Draft } from "./receipt";
 
 type Bills = typeof import("../data/bills");
 type Entries = Awaited<ReturnType<Bills["loadHistory"]>>;
+function googleError(error: unknown) {
+  const code = error instanceof Error && "code" in error ? error.code : "";
+  switch (code) {
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Google sign-in cancelled.";
+    case "auth/popup-blocked":
+      return "Allow pop-ups for WhoHad and try again.";
+    case "auth/account-exists-with-different-credential":
+      return "Sign in with your password first, then select Link Google account.";
+    case "auth/credential-already-in-use":
+    case "auth/email-already-in-use":
+      return "That Google account belongs to another account. Your bills are unchanged.";
+    default:
+      return "Could not connect to Google. Try again.";
+  }
+}
 function snapshot({ people, items, equal, rate, receipt }: Draft) {
   return JSON.stringify([people, items, equal, rate, receipt]);
 }
@@ -13,7 +30,10 @@ const action =
 export function History({ draft, restore }: { draft: Draft; restore: (draft?: Draft) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [account, setAccount] = useState<Bills>();
+  const [bills, setBills] = useState<Bills>();
+  const [signedIn, setSignedIn] = useState(false);
+  const [linked, setLinked] = useState(false);
+  const account = signedIn ? bills : undefined;
   const [entries, setEntries] = useState<Entries>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,13 +51,13 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
         draft.items[0].units.length > 1,
     );
 
-  async function run(task: () => Promise<void>, failure: string) {
+  async function run(task: () => Promise<void>, failure: string | typeof googleError) {
     setBusy(true);
     setMessage("");
     try {
       await task();
-    } catch {
-      setMessage(failure);
+    } catch (error) {
+      setMessage(typeof failure === "string" ? failure : failure(error));
     } finally {
       setBusy(false);
     }
@@ -52,15 +72,24 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
     }
   }
 
-  function login(create: boolean) {
-    return run(async () => {
-      const bills = await import("../data/bills");
-      const user = await bills.authenticate(email.trim(), password, create);
-      setPassword("");
-      setEmail(user.email ?? email);
-      setAccount(bills);
-      await refresh(bills);
-    }, "Could not sign in. Check your email, password and connection.");
+  function login(method: "google" | "create" | "password") {
+    if (!bills) return;
+    return run(
+      async () => {
+        const user =
+          method === "google"
+            ? await bills.googleSignIn()
+            : await bills.authenticate(email.trim(), password, method === "create");
+        setPassword("");
+        setEmail(user.email ?? "");
+        setLinked(user.providerData.some((provider) => provider.providerId === "google.com"));
+        setSignedIn(true);
+        await refresh(bills);
+      },
+      method === "google"
+        ? googleError
+        : "Could not sign in. Check your email, password and connection.",
+    );
   }
 
   function replace() {
@@ -68,9 +97,20 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
   }
 
   return (
-    <details className="mb-7 border-b border-border pb-3">
+    <details
+      className="mb-7 border-b border-border pb-3"
+      onToggle={(event) => {
+        // Load before the click so the popup opens within the user's gesture.
+        if (event.currentTarget.open && !bills) {
+          run(
+            async () => setBills(await import("../data/bills")),
+            "Could not load sign-in. Reopen Bill history to retry.",
+          );
+        }
+      }}
+    >
       <summary className="min-h-11 cursor-pointer py-2 font-medium">Bill history</summary>
-      <fieldset disabled={busy} className="grid min-w-0 max-w-md gap-3 py-3">
+      <fieldset disabled={busy || !bills} className="grid min-w-0 max-w-md gap-3 py-3">
         {process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" && (
           <p className="text-sm">Local emulator · Use test accounts and synthetic bills only.</p>
         )}
@@ -98,7 +138,7 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
                   if (!replace()) return;
                   run(async () => {
                     await account.logout();
-                    setAccount(undefined);
+                    setSignedIn(false);
                     setEntries(undefined);
                     setEmail("");
                     setSaved("");
@@ -109,6 +149,26 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
                 Sign out
               </button>
             </div>
+            {!linked && (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  The Google account you choose will have access to your saved bills.
+                </p>
+                <button
+                  type="button"
+                  className={action}
+                  onClick={() =>
+                    run(async () => {
+                      await account.linkGoogle();
+                      setLinked(true);
+                      setMessage("Google account linked.");
+                    }, googleError)
+                  }
+                >
+                  Link Google account
+                </button>
+              </>
+            )}
             <p className="text-sm text-muted-foreground">
               Each save creates a copy. Signing out clears the editor.
             </p>
@@ -148,11 +208,19 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
               event.preventDefault();
               login(
                 event.nativeEvent instanceof SubmitEvent &&
-                  event.nativeEvent.submitter?.id === "register",
+                  event.nativeEvent.submitter?.id === "register"
+                  ? "create"
+                  : "password",
               );
             }}
           >
             <p className="text-sm">Sign in to save private copies. Reloading signs you out.</p>
+            <button type="button" className={action} onClick={() => login("google")}>
+              Continue with Google
+            </button>
+            <p className="text-sm text-muted-foreground">
+              Already use a password? Sign in below first to link Google to your bills.
+            </p>
             <TextInput label="Email" type="email" value={email} onValueChange={setEmail} />
             <TextInput
               label="Password"

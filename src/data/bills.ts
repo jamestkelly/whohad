@@ -1,10 +1,14 @@
 import { initializeApp } from "firebase/app";
 import {
+  browserPopupRedirectResolver,
   connectAuthEmulator,
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   inMemoryPersistence,
   initializeAuth,
+  linkWithPopup,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
 } from "firebase/auth";
 import {
@@ -24,8 +28,10 @@ const local = process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1";
 if (local && !["localhost", "127.0.0.1"].includes(location.hostname)) {
   throw new Error("Emulators require a local page");
 }
+const projectId = local ? "demo-whohad" : process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 const app = initializeApp({
-  projectId: local ? "demo-whohad" : process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  projectId,
+  authDomain: `${projectId}.firebaseapp.com`,
   apiKey: local ? "demo-whohad" : process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
 });
 const auth = initializeAuth(app, { persistence: inMemoryPersistence });
@@ -40,6 +46,18 @@ export async function authenticate(email: string, password: string, create: bool
   const login = create ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
   const { user } = await login(auth, email, password);
   return user;
+}
+
+const google = new GoogleAuthProvider().setCustomParameters({ prompt: "select_account" });
+
+export async function googleSignIn() {
+  const { user } = await signInWithPopup(auth, google, browserPopupRedirectResolver);
+  return user;
+}
+
+export async function linkGoogle() {
+  if (!auth.currentUser) throw new Error("Sign in before linking");
+  await linkWithPopup(auth.currentUser, google, browserPopupRedirectResolver);
 }
 
 export function logout() {

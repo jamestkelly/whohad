@@ -33,7 +33,9 @@ With the emulators running, start `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm dev` an
 
 To run the two-account browser test, stop the dev server and run `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm build` followed by `NEXT_PUBLIC_FIREBASE_EMULATORS=1 pnpm test:e2e`. The test creates disposable accounts and bills in the emulator. Rebuild without the flag for the default guest-only app.
 
-For a hosted deployment, enable email/password sign-in and create a Firestore database in a dedicated personal Firebase project. Publish `firestore.rules` and verify owner-only access before enabling history. Set the Firebase web app's public `NEXT_PUBLIC_FIREBASE_PROJECT_ID` and `NEXT_PUBLIC_FIREBASE_API_KEY` only in the matching Vercel environment, then rebuild. Never expose service account credentials. Keep the emulator flag unset on hosted deployments.
+Use the Auth emulator’s Google account picker with synthetic addresses to test linking and cancellation. Never enter real Google credentials in the emulator.
+
+For a hosted deployment, enable email/password and Google sign-in, authorise the production hostname in Firebase Authentication and create a Firestore database in a dedicated personal Firebase project. Publish `firestore.rules` and verify owner-only access before enabling history. Set the Firebase web app's public `NEXT_PUBLIC_FIREBASE_PROJECT_ID` and `NEXT_PUBLIC_FIREBASE_API_KEY` only in the matching Vercel environment, then rebuild. Never expose service account credentials. Keep the emulator flag unset on hosted deployments.
 
 ## Preview deployments
 
