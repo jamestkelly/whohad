@@ -96,21 +96,37 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
     return !dirty || window.confirm("Discard unsaved changes to this bill?");
   }
 
+  function loadSignIn() {
+    // The popup must open directly from a click, after the auth module is ready.
+    if (!bills && !busy) {
+      run(
+        async () => setBills(await import("../data/bills")),
+        "Could not load sign-in. Check your connection.",
+      );
+    }
+  }
+
   return (
     <details
       className="mb-7 border-b border-border pb-3"
       onToggle={(event) => {
-        // Load before the click so the popup opens within the user's gesture.
-        if (event.currentTarget.open && !bills) {
-          run(
-            async () => setBills(await import("../data/bills")),
-            "Could not load sign-in. Reopen Bill history to retry.",
-          );
-        }
+        if (event.currentTarget.open) loadSignIn();
       }}
     >
       <summary className="min-h-11 cursor-pointer py-2 font-medium">Bill history</summary>
-      <fieldset disabled={busy || !bills} className="grid min-w-0 max-w-md gap-3 py-3">
+      <p role="status" className="text-sm">
+        {!bills
+          ? message || "Loading sign-in…"
+          : busy
+            ? "Working…"
+            : message || (saved && (dirty ? "Unsaved changes." : "Draft saved."))}
+      </p>
+      {!bills && message && (
+        <button type="button" className={`${action} mt-2`} onClick={loadSignIn}>
+          Retry sign-in
+        </button>
+      )}
+      <fieldset disabled={busy} className="grid min-w-0 max-w-md gap-3 py-3">
         {process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" && (
           <p className="text-sm">Local emulator · Use test accounts and synthetic bills only.</p>
         )}
@@ -201,7 +217,7 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
               </button>
             ))}
           </>
-        ) : (
+        ) : bills ? (
           <form
             className="grid gap-3"
             onSubmit={(event) => {
@@ -240,11 +256,8 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
               </button>
             </div>
           </form>
-        )}
+        ) : null}
       </fieldset>
-      <p role="status" className="text-sm">
-        {busy ? "Working…" : message || (saved && (dirty ? "Unsaved changes." : "Draft saved."))}
-      </p>
     </details>
   );
 }
