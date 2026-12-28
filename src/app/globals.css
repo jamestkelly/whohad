@@ -1,0 +1,30 @@
+body {
+  margin: 0;
+  background: #fffaf0;
+  color: #173a32;
+  font: 1.125rem/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 30rem;
+  margin: auto;
+  padding: 12svh 1.5rem;
+}
+
+main > p:first-child {
+  font-weight: 800;
+}
+
+h1 {
+  margin: 0.5em 0;
+  font-size: clamp(3rem, 12vw, 5rem);
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+a {
+  display: inline-block;
+  padding-block: 0.75rem;
+  color: #a33116;
+  text-underline-offset: 0.2em;
+}

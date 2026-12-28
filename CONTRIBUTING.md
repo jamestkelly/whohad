@@ -2,7 +2,9 @@
 
 Pick an [issue](https://github.com/jamestkelly/whohad/issues) and comment before starting to avoid duplicate work. Fork the repo, branch from `main` (for example `feat/2-app-scaffold`), and keep each pull request focused on one outcome. Include `Closes #N`, describe how you verified it and flag any remaining gaps.
 
-During setup, run `git diff --check` and `git diff --cached --check`, and open changed relative links. No dependency install or hosted account is required for documentation. The scaffold issue includes adding development and test commands here.
+Follow the [local setup](README.md) and check the home page at a narrow width. Tab to the roadmap link and confirm it opens the public project. Stop the development server before running `pnpm build` and `pnpm start` to repeat the check against the production build. Automated tests are tracked in [#4](https://github.com/jamestkelly/whohad/issues/4).
+
+Run `git diff --check` and `git diff --cached --check`, and open changed relative links. No dependency install or hosted account is required for documentation.
 
 Use fictional names, amounts and receipts in examples. Report security problems privately via [GitHub security advisories](https://github.com/jamestkelly/whohad/security/advisories/new).
 
