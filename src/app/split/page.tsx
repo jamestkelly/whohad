@@ -6,6 +6,7 @@ import { enabled, useAccount } from "../../features/account";
 import { useLanguage, defaultCurrency } from "../../features/language";
 import { Header } from "../../features/header";
 import { Select } from "../../ui/select";
+import { DisclosureSummary } from "../../ui/disclosure";
 import { Autosave, type SavedBill } from "../../features/autosave";
 import { type Draft, amount, type Item, reconcile, totalOnly } from "../../features/receipt";
 import { Ticket } from "../../features/ticket";
@@ -200,7 +201,7 @@ function Editor({
           onChange={(e) => setTitle(e.target.value)}
         />
         <details className="my-3">
-          <summary className="min-h-11 cursor-pointer py-2 font-medium">{t("details")}</summary>
+          <DisclosureSummary>{t("details")}</DisclosureSummary>
           <div className="grid min-w-0 gap-4 py-3 sm:grid-cols-2">
             <TextInput label={t("location")} value={location} onValueChange={setLocation} />
             <label className="grid gap-2 text-sm font-medium">
@@ -237,9 +238,7 @@ function Editor({
             <p className="mb-3 text-sm text-muted-foreground">{t("guestWarning")}</p>
             {enabled && (
               <details className="mb-5" open={returned ? true : undefined}>
-                <summary className="min-h-11 cursor-pointer py-2 font-medium">
-                  {t("signInSave")}
-                </summary>
+                <DisclosureSummary>{t("signInSave")}</DisclosureSummary>
                 {login(draft)}
               </details>
             )}

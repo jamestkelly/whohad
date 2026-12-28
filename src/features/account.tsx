@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TextInput } from "../ui/text-input";
+import { DisclosureSummary } from "../ui/disclosure";
 import { type Draft, validDraft } from "./receipt";
 
 export type Bills = typeof import("../data/bills");
@@ -254,7 +255,7 @@ export function Profile({ account: { user, client } }: { account: Account }) {
         {t("logout")}
       </button>
       <details className="mt-4">
-        <summary className="min-h-11 cursor-pointer py-2">{t("closeAccount")}</summary>
+        <DisclosureSummary>{t("closeAccount")}</DisclosureSummary>
         <p className="mb-3 text-sm">{t("deletion")}</p>
         <button
           type="button"

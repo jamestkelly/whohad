@@ -2,6 +2,30 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
 
+test("disclosures line up with dropdown arrows and toggle by keyboard and touch", async ({
+  page,
+}) => {
+  await page.goto("/split");
+  const details = page.getByText("Bill details", { exact: true });
+  await details.press("Enter");
+  await expect(details.locator("svg")).toHaveCSS("rotate", "180deg");
+  await expect(page.getByLabel("Location")).toBeVisible();
+  await page.getByLabel("Language").selectOption("fr");
+  const arrow = page.locator("header select + svg").last();
+  const x = await arrow.evaluate((el) => el.getBoundingClientRect().x);
+  for (const trigger of await page.locator("summary").all()) {
+    await expect(trigger.locator("svg")).toBeVisible();
+    const offsets = await trigger.evaluate((el) => {
+      const row = el.getBoundingClientRect();
+      const icon = el.querySelector("svg")?.getBoundingClientRect();
+      return icon && [icon.x, icon.y + icon.height / 2 - row.y - row.height / 2];
+    });
+    expect(offsets).toEqual([x, 0]);
+  }
+  await page.getByText("Détails de la note", { exact: true }).tap();
+  await expect(page.getByLabel("Lieu")).toBeHidden();
+});
+
 test("language changes preserve the bill and currency while translating the receipt", async ({
   page,
   context,
