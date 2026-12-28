@@ -4,7 +4,7 @@ WhoHad is a mobile-first bill splitter. Enter a receipt, tap who shared each dis
 
 **Status: early development.** The app currently displays a project introduction and roadmap link. The bill editor is planned for [M2](https://github.com/jamestkelly/whohad/milestone/3).
 
-With Node.js 24 and pnpm 10.33.4, run `pnpm install --frozen-lockfile` and `pnpm dev`, then open [localhost:3000](http://localhost:3000). No cloud credentials are required.
+Use the Node.js LTS version in [.nvmrc](.nvmrc) and the pnpm version in [package.json](package.json). Run `pnpm install --frozen-lockfile` and `pnpm dev`, then open [localhost:3000](http://localhost:3000). No cloud credentials are required.
 
 The first usable release will work without an account or paid services. Saved bills, invitations and receipt scanning come later. WhoHad calculates amounts; participants settle up separately.
 
