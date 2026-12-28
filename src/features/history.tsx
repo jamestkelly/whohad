@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { TextInput } from "../ui/text-input";
-import type { Draft } from "./receipt";
+import { type Draft, validDraft } from "./receipt";
 
+const redirectDraft = "whohad:google-draft";
+const blocked = "Your browser blocked the Google sign-in window.";
 type Bills = typeof import("../data/bills");
 type Entries = Awaited<ReturnType<Bills["loadHistory"]>>;
 function googleError(error: unknown) {
@@ -11,7 +13,7 @@ function googleError(error: unknown) {
     case "auth/cancelled-popup-request":
       return "Google sign-in cancelled.";
     case "auth/popup-blocked":
-      return "Allow pop-ups for WhoHad and try again.";
+      return blocked;
     case "auth/account-exists-with-different-credential":
       return "Sign in with your password first, then select Link Google account.";
     case "auth/credential-already-in-use":
@@ -37,6 +39,7 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
   const [entries, setEntries] = useState<Entries>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const panel = useRef<HTMLDetailsElement>(null);
   const [saved, setSaved] = useState("");
   const current = snapshot(draft);
   const dirty =
@@ -72,6 +75,45 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
     }
   }
 
+  async function signedInAs(client: Bills, user: Awaited<ReturnType<Bills["authenticate"]>>) {
+    setPassword("");
+    setEmail(user.email ?? "");
+    setLinked(user.providerData.some((provider) => provider.providerId === "google.com"));
+    setSignedIn(true);
+    await refresh(client);
+  }
+
+  const resume = useEffectEvent(() => {
+    let raw: string | null;
+    try {
+      raw = sessionStorage.getItem(redirectDraft);
+      if (!raw) return;
+      sessionStorage.removeItem(redirectDraft);
+    } catch {
+      return;
+    }
+    if (panel.current) panel.current.open = true;
+    run(async () => {
+      const previous = JSON.parse(raw);
+      if (!validDraft(previous)) throw new Error("Invalid draft");
+      restore(previous);
+      const client = await import("../data/bills");
+      setBills(client);
+      const user = await client.googleReturn();
+      if (user) await signedInAs(client, user);
+      else setMessage("Google sign-in did not finish. Your bill is still here.");
+    }, "Could not finish Google sign-in. Try again or use email.");
+  });
+
+  useEffect(() => {
+    resume();
+    function onShow(event: PageTransitionEvent) {
+      if (event.persisted) resume();
+    }
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   function login(method: "google" | "create" | "password") {
     if (!bills) return;
     return run(
@@ -80,11 +122,7 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
           method === "google"
             ? await bills.googleSignIn()
             : await bills.authenticate(email.trim(), password, method === "create");
-        setPassword("");
-        setEmail(user.email ?? "");
-        setLinked(user.providerData.some((provider) => provider.providerId === "google.com"));
-        setSignedIn(true);
-        await refresh(bills);
+        await signedInAs(bills, user);
       },
       method === "google"
         ? googleError
@@ -108,6 +146,7 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
 
   return (
     <details
+      ref={panel}
       className="mb-7 border-b border-border pb-3"
       onToggle={(event) => {
         if (event.currentTarget.open) loadSignIn();
@@ -121,6 +160,34 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
             ? "Working…"
             : message || (saved && (dirty ? "Unsaved changes." : "Draft saved."))}
       </p>
+      {message === blocked &&
+        bills &&
+        (account ? (
+          <p>Allow pop-ups for WhoHad to link Google, then try again.</p>
+        ) : (
+          <div className="mt-2 grid max-w-md gap-2">
+            <p className="text-sm">
+              Keep a temporary copy of this bill in this tab while you sign in with Google.
+            </p>
+            <button
+              type="button"
+              className={action}
+              onClick={() =>
+                run(async () => {
+                  sessionStorage.setItem(redirectDraft, JSON.stringify(draft));
+                  try {
+                    await bills.redirectToGoogle();
+                  } catch (error) {
+                    sessionStorage.removeItem(redirectDraft);
+                    throw error;
+                  }
+                }, "Could not start sign-in in this tab. Allow pop-ups or use email.")
+              }
+            >
+              Continue in this tab
+            </button>
+          </div>
+        ))}
       {!bills && message && (
         <button type="button" className={`${action} mt-2`} onClick={loadSignIn}>
           Retry sign-in

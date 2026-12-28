@@ -8,6 +8,8 @@ Use the Node.js LTS version in [.nvmrc](.nvmrc) and the pnpm version in [package
 
 To keep a private copy, open **Bill history**, sign in with Google or email and password, then select **Save draft**. Each save creates a separate copy. Reopen one by selecting its name and date. If you already use a password, sign in with it first and choose **Link Google account** to keep your existing history.
 
+If your browser blocks the Google pop-up, choose **Continue in this tab**. WhoHad temporarily stores your draft in that tab and restores it when you return. Save the draft after signing in to keep it in history.
+
 For local development with synthetic accounts, see [Firebase emulators](CONTRIBUTING.md#firebase-emulators).
 
 WhoHad calculates amounts; participants settle up separately.

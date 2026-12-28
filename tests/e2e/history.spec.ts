@@ -3,6 +3,54 @@ import { expect, test } from "@playwright/test";
 test.skip(process.env.NEXT_PUBLIC_FIREBASE_EMULATORS !== "1", "Requires local Firebase emulators");
 test.use({ viewport: { width: 320, height: 720 }, hasTouch: true });
 
+test.describe("when Google popups are blocked", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.open = () => null;
+    });
+    await page.goto("/split");
+    await page.getByLabel("Item name").fill("Rice");
+    await page.getByLabel("Unit price").fill("9.50");
+    await page.getByText("Bill history", { exact: true }).click();
+    await expect(page.getByText(/Local emulator/)).toBeVisible();
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await expect(page.getByRole("button", { name: "Continue in this tab" })).toBeVisible();
+  });
+
+  test("going back keeps the guest draft", async ({ page }) => {
+    await page.getByRole("button", { name: "Continue in this tab" }).click();
+    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:9099\//);
+    await page.goBack();
+    await expect(page.getByLabel("Item name")).toHaveValue("Rice");
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+  });
+
+  test("unavailable tab storage leaves the editor open", async ({ page }) => {
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new Error("Storage unavailable");
+      };
+    });
+    await page.getByRole("button", { name: "Continue in this tab" }).click();
+    await expect(page.getByText(/Could not start sign-in/)).toBeVisible();
+    await expect(page.getByLabel("Item name")).toHaveValue("Rice");
+  });
+
+  test("same-tab login restores the draft once", async ({ page }) => {
+    await page.getByRole("button", { name: "Continue in this tab" }).click();
+    await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:9099\//);
+    await page.waitForLoadState("domcontentloaded");
+    await page.getByText("Add new account").click();
+    await page.locator("#email-input").fill(`${crypto.randomUUID()}@example.com`);
+    await page.locator("#sign-in").click();
+    await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+    await expect(page.getByLabel("Item name")).toHaveValue("Rice");
+    await expect(page.getByLabel("Unit price")).toHaveValue("9.50");
+    await page.reload();
+    await expect(page.getByLabel("Item name")).toHaveValue("");
+  });
+});
+
 test("a failed sign-in download keeps the guest draft and offers a retry", async ({ page }) => {
   await page.goto("/split");
   await page.waitForLoadState("networkidle");
