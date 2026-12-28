@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @media print {
-  body:has(article[aria-label="Receipt"])
+  body:has(article)
     :is(main, section, div, header, fieldset, form)
     > :not(article, article *, :has(article)) {
     display: none;

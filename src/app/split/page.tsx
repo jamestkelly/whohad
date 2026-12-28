@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type Currency, precision } from "../../domains/money";
 import { enabled, useAccount } from "../../features/account";
+import { useLanguage, Language, defaultCurrency } from "../../features/language";
 import { Autosave, type SavedBill } from "../../features/autosave";
 import { type Draft, amount, type Item, reconcile, totalOnly } from "../../features/receipt";
 import { Ticket } from "../../features/ticket";
@@ -20,6 +21,7 @@ function blankItem(id: number): Item {
 }
 
 export default function SplitPage() {
+  const { t } = useLanguage();
   const session = useAccount();
   const [requested, setRequested] = useState<string | null>();
   const [initial, setInitial] = useState<SavedBill>();
@@ -56,17 +58,14 @@ export default function SplitPage() {
   if (requested !== null && !initial)
     return (
       <main className="mx-auto max-w-md px-5 py-10">
+        <Language />
         <a href="/split" className="underline">
-          New bill
+          {t("newBill")}
         </a>
         <h1 className="my-6 text-3xl font-semibold">
-          {failed
-            ? "Bill unavailable"
-            : uid || session.loading
-              ? "Opening bill…"
-              : "Sign in to open this bill"}
+          {failed ? t("unavailable") : uid || session.loading ? t("opening") : t("signInFirst")}
         </h1>
-        {failed ? <p>Check your account, connection and bill link.</p> : !uid && session.login()}
+        {failed ? <p>{t("checkLink")}</p> : !uid && session.login()}
       </main>
     );
   return <Editor initial={initial} session={session} />;
@@ -86,7 +85,11 @@ function Editor({
   const [location, setLocation] = useState(source?.location ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
   const [date, setDate] = useState(source?.date ?? new Date().toLocaleDateString("sv-SE"));
-  const [currency, setCurrency] = useState<Currency>(source?.currency ?? "AUD");
+  const language = useLanguage();
+  const { t, locale } = language;
+  const [currency, setCurrency] = useState<Currency>(() =>
+    source ? (source.currency ?? "AUD") : defaultCurrency(),
+  );
   const [count, setCount] = useState(source?.count ?? "");
   const [people, setPeople] = useState<string[]>(source?.people ?? []);
   const [name, setName] = useState("");
@@ -114,8 +117,8 @@ function Editor({
     rate,
     receipt,
   };
-  const result = reconcile(draft);
-  const dollars = (value: number) => amount(value, currency);
+  const result = reconcile(draft, language);
+  const dollars = (value: number) => amount(value, currency, locale);
   const summary = "summary" in result ? result.summary : undefined;
   const duplicate = people.some((person) => person.toLowerCase() === name.trim().toLowerCase());
 
@@ -187,13 +190,14 @@ function Editor({
         </a>
         {account && (
           <nav className="flex flex-wrap gap-4 text-sm font-medium [&_a]:py-3 [&_a:hover]:underline">
-            <a href="/split">New bill</a>
-            <a href="/bills">My bills</a>
-            <a href="/account">Account</a>
+            <a href="/split">{t("newBill")}</a>
+            <a href="/bills">{t("myBills")}</a>
+            <a href="/account">{t("account")}</a>
           </nav>
         )}
+        <Language />
         <select
-          aria-label="Bill currency"
+          aria-label={t("currency")}
           className="min-h-11 rounded-full border border-border bg-background px-3 font-mono"
           value={currency}
           onChange={(e) => setCurrency(e.target.value as Currency)}
@@ -203,19 +207,19 @@ function Editor({
           ))}
         </select>
       </header>
-      <h1 className="sr-only">Split a bill</h1>
+      <h1 className="sr-only">{t("split")}</h1>
       <input
-        aria-label="Bill title"
+        aria-label={t("title")}
         className="mt-6 min-h-12 w-full min-w-0 bg-transparent text-3xl font-semibold tracking-tight placeholder:text-muted-foreground sm:text-4xl"
         maxLength={100}
-        placeholder="Untitled bill"
+        placeholder={t("untitled")}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
       <details className="my-3">
-        <summary className="min-h-11 cursor-pointer py-2 font-medium">Bill details</summary>
+        <summary className="min-h-11 cursor-pointer py-2 font-medium">{t("details")}</summary>
         <div className="grid min-w-0 gap-4 py-3 sm:grid-cols-2">
-          <TextInput label="Location" value={location} onValueChange={setLocation} />
+          <TextInput label={t("location")} value={location} onValueChange={setLocation} />
           <label className="grid gap-2 text-sm font-medium">
             Date
             <input
@@ -234,10 +238,7 @@ function Editor({
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
-          <p className="text-sm text-muted-foreground sm:col-span-2">
-            Shared receipts and new guest links include all bill details. Changing currency does not
-            convert prices.
-          </p>
+          <p className="text-sm text-muted-foreground sm:col-span-2">{t("privacy")}</p>
         </div>
       </details>
       {account ? (
@@ -250,13 +251,11 @@ function Editor({
         />
       ) : (
         <>
-          <p className="mb-3 text-sm text-muted-foreground">
-            This bill stays on this page. Copy the summary before leaving.
-          </p>
+          <p className="mb-3 text-sm text-muted-foreground">{t("guestWarning")}</p>
           {enabled && (
             <details className="mb-5" open={returned ? true : undefined}>
               <summary className="min-h-11 cursor-pointer py-2 font-medium">
-                Sign in to save or invite guests
+                {t("signInSave")}
               </summary>
               {login(draft)}
             </details>
@@ -272,7 +271,7 @@ function Editor({
               aria-pressed={!equal}
               onClick={() => setEqual(false)}
             >
-              By item
+              {t("byItem")}
             </button>
             <button
               type="button"
@@ -280,18 +279,16 @@ function Editor({
               aria-pressed={equal}
               onClick={() => setEqual(true)}
             >
-              Equally
+              {t("equally")}
             </button>
           </div>
           {equal && !people.length && (
             <div className="mb-5 grid gap-2">
-              <AmountInput label="Number of people" value={count} onValueChange={setCount} />
-              <p className="text-sm text-muted-foreground">
-                Or add names instead. Enter the final total below.
-              </p>
+              <AmountInput label={t("headcount")} value={count} onValueChange={setCount} />
+              <p className="text-sm text-muted-foreground">{t("orNames")}</p>
             </div>
           )}
-          <h2 className={heading}>Who’s sharing?</h2>
+          <h2 className={heading}>{t("who")}</h2>
           <form
             className="mt-4 grid grid-cols-[1fr_auto] items-end gap-3"
             onSubmit={(event) => {
@@ -302,14 +299,14 @@ function Editor({
               event.currentTarget.querySelector("input")?.focus();
             }}
           >
-            <TextInput label="Name" value={name} onValueChange={setName} />
+            <TextInput label={t("name")} value={name} onValueChange={setName} />
             <button type="submit" className={primary} disabled={!name.trim() || duplicate}>
-              Add person
+              {t("addPerson")}
             </button>
           </form>
           {duplicate && (
             <p role="status" className="mt-2 text-sm">
-              Use a different name for each person.
+              {t("duplicate")}
             </p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -318,7 +315,7 @@ function Editor({
                 key={person}
                 type="button"
                 className={`${pill} wrap-anywhere`}
-                aria-label={`Remove ${person}`}
+                aria-label={t("removePerson", { name: person })}
                 onClick={() => removePerson(person)}
               >
                 {person}{" "}
@@ -330,12 +327,10 @@ function Editor({
           </div>
           <div hidden={totalOnly(draft)}>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
-              <h2 className={heading}>Items</h2>
+              <h2 className={heading}>{t("items")}</h2>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
-              {equal
-                ? "Everyone shares the final total equally."
-                : "Tap everyone who shared each serving."}
+              {equal ? t("equalHelp") : t("itemHelp")}
             </p>
             {items.map((item, index) => {
               function update(change: Partial<Item>) {
@@ -344,27 +339,27 @@ function Editor({
               return (
                 <section
                   key={item.id}
-                  aria-label={`Item ${index + 1}`}
+                  aria-label={t("numbered", { n: index + 1 })}
                   className="grid gap-4 border-b border-border py-6"
                 >
                   <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
                     <TextInput
-                      label="Item name"
+                      label={t("itemName")}
                       value={item.name}
                       onValueChange={(name) => update({ name })}
                     />
                     <AmountInput
-                      label="Unit price"
+                      label={t("price")}
                       value={item.price}
                       onValueChange={(price) => update({ price })}
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    Quantity
+                    {t("quantity")}
                     <button
                       type="button"
                       className={pill}
-                      aria-label="Decrease quantity"
+                      aria-label={t("decrease")}
                       disabled={item.units.length === 1}
                       onClick={() => update({ units: item.units.slice(0, -1) })}
                     >
@@ -376,7 +371,7 @@ function Editor({
                     <button
                       type="button"
                       className={pill}
-                      aria-label="Increase quantity"
+                      aria-label={t("increase")}
                       onClick={() =>
                         update({
                           units: [...item.units, { id: nextId.current++, participants: [] }],
@@ -391,7 +386,7 @@ function Editor({
                         className="ml-auto min-h-11 underline underline-offset-4"
                         onClick={() => setItems(items.filter((row) => row !== item))}
                       >
-                        Remove
+                        {t("remove")}
                       </button>
                     )}
                   </div>
@@ -400,7 +395,7 @@ function Editor({
                     item.units.map((unit, position) => (
                       <fieldset key={unit.id} className="min-w-0">
                         <legend className="mb-2 text-sm font-medium wrap-anywhere">
-                          {item.name.trim() || "Serving"} {position + 1}
+                          {item.name.trim() || t("serving")} {position + 1}
                         </legend>
                         <div className="flex flex-wrap gap-2">
                           {people.map((person) => (
@@ -434,27 +429,27 @@ function Editor({
               className={`${pill} mt-5 w-full`}
               onClick={() => setItems([...items, blankItem(nextId.current++)])}
             >
-              + Add item
+              {t("addItem")}
             </button>
           </div>
         </div>
         <section className="grid min-w-0 gap-5 rounded-xl border border-border p-5 shadow-raised md:sticky md:top-6">
-          <h2 className={heading}>Summary</h2>
+          <h2 className={heading}>{t("summary")}</h2>
           {!totalOnly(draft) && (
-            <AmountInput label="Surcharge (%)" value={rate} onValueChange={setRate} />
+            <AmountInput label={t("fee")} value={rate} onValueChange={setRate} />
           )}
           {result.total !== undefined && !result.rows && (
             <dl className="grid grid-cols-[1fr_auto] gap-2 border-y border-dashed border-border py-4 text-sm [&_dd]:text-right [&_dd]:font-mono [&_dd]:tabular-nums">
-              <dt>Subtotal</dt>
+              <dt>{t("subtotal")}</dt>
               <dd>{dollars(result.subtotal)}</dd>
-              <dt>Surcharge</dt>
+              <dt>{t("surcharge")}</dt>
               <dd>{dollars(result.total - result.subtotal)}</dd>
               <dt className="font-semibold">Total</dt>
               <dd className="font-semibold">{dollars(result.total)}</dd>
             </dl>
           )}
           <AmountInput
-            label={`Receipt total (${currency})`}
+            label={t("receiptTotal", { currency })}
             value={receipt}
             onValueChange={setReceipt}
           />
@@ -462,7 +457,7 @@ function Editor({
             {result.error ?? <Ticket draft={draft} />}
           </div>
           <button type="button" disabled={!summary} className={primary} onClick={copySummary}>
-            Copy summary
+            {t("copy")}
           </button>
           {summary && (
             <button
@@ -477,16 +472,16 @@ function Editor({
                 }
               }}
             >
-              Share receipt
+              {t("share")}
             </button>
           )}
           {copy && copy.text === summary && (
             <div role="status" className="text-sm">
               {copy.success ? (
-                "Summary copied."
+                t("copied")
               ) : (
                 <>
-                  <p>Select and copy this summary:</p>
+                  <p>{t("manualCopy")}</p>
                   <pre className="mt-2 whitespace-pre-wrap wrap-anywhere select-all">
                     {copy.text}
                   </pre>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { action, type Account, type Bills } from "./account";
 import type { Draft } from "./receipt";
+import { useLanguage } from "./language";
 
 export type SavedBill = Awaited<ReturnType<Bills["loadBill"]>>;
 type Invite = Awaited<ReturnType<Bills["readInvitation"]>>;
@@ -34,6 +35,7 @@ export function Autosave({
   restore: (draft: Draft) => void;
   guest: boolean;
 }) {
+  const { t, locale } = useLanguage();
   const [approved, setApproved] = useState(!guest || !hasContent(draft));
   const [id, setId] = useState(() => initial?.id ?? client.newBillId());
   const [version, setVersion] = useState<number | null>(initial?.version ?? null);
@@ -108,7 +110,7 @@ export function Autosave({
       setInvite(result);
       setShared(true);
     } catch {
-      setMessage("Could not update the invitation. Check your connection and try again.");
+      setMessage(t("inviteError"));
     } finally {
       setBusy(false);
     }
@@ -124,12 +126,12 @@ export function Autosave({
       }),
     }));
     restore({ ...draft, items });
-    setMessage("Claims applied.");
+    setMessage(t("applied"));
   }
   if (!approved)
     return (
       <button type="button" className={action} onClick={() => setApproved(true)}>
-        Save this bill to my account
+        {t("privateSave")}
       </button>
     );
   const url = invite ? `${location.origin}/claim#${invite.id}` : "";
@@ -139,20 +141,20 @@ export function Autosave({
       <div className="flex flex-wrap items-center gap-3">
         <span role="status" className="mr-auto text-muted-foreground">
           {conflict
-            ? "This bill changed elsewhere. Save a copy to keep your edits."
+            ? t("conflict")
             : failure === "offline"
-              ? "Offline · Changes haven’t saved. Keep this tab open."
+              ? t("offline")
               : failure
-                ? "Could not save. Keep this tab open."
+                ? t("failed")
                 : dirty || saving
-                  ? "Saving…"
+                  ? t("saving")
                   : version
-                    ? "Saved"
-                    : "Changes save automatically."}
+                    ? t("saved")
+                    : t("auto")}
         </span>
         {failure && !conflict && (
           <button className={action} type="button" onClick={() => setFailure(undefined)}>
-            Retry save
+            {t("retry")}
           </button>
         )}
         {version !== null && (
@@ -171,7 +173,7 @@ export function Autosave({
               setCopied(true);
             }}
           >
-            Save as copy
+            {t("saveCopy")}
           </button>
         )}
       </div>
@@ -179,26 +181,26 @@ export function Autosave({
         <fieldset className="grid min-w-0 gap-2" disabled={busy}>
           {!invite ? (
             <>
-              <p>Anyone with a new link can see all bill details and claim items for 24 hours.</p>
+              <p>{t("warning")}</p>
               <button
                 type="button"
                 className={action}
                 disabled={dirty || saving}
                 onClick={() => share("open")}
               >
-                {shared ? "Manage guest link" : "Invite guests"}
+                {shared ? t("manage") : t("invite")}
               </button>
             </>
           ) : (
             <>
               {invite.revoked ? (
-                <p>Link revoked.</p>
+                <p>{t("revoked")}</p>
               ) : invite.expires.getTime() <= Date.now() ? (
-                <p>Link expired.</p>
+                <p>{t("expired")}</p>
               ) : (
                 <>
                   <label>
-                    Guest link
+                    {t("guestLink")}
                     <input
                       readOnly
                       value={url}
@@ -206,42 +208,36 @@ export function Autosave({
                       onFocus={(e) => e.target.select()}
                     />
                   </label>
-                  <p>
-                    Expires {invite.expires.toLocaleString()}. Edits stay private until you replace
-                    the link.
-                  </p>
+                  <p>{t("snapshot", { date: invite.expires.toLocaleString(locale) })}</p>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       className={action}
                       onClick={() =>
                         navigator.clipboard.writeText(url).then(
-                          () => setMessage("Link copied."),
-                          () => setMessage("Select the link and copy it manually."),
+                          () => setMessage(t("linkCopied")),
+                          () => setMessage(t("copyManually")),
                         )
                       }
                     >
-                      Copy link
+                      {t("copyLink")}
                     </button>
                     <button type="button" className={action} onClick={() => share("revoke")}>
-                      Revoke link
+                      {t("revoke")}
                     </button>
                   </div>
                 </>
               )}
               {Object.entries(invite.servings).map(([key, label]) => (
                 <p key={key} className="wrap-anywhere">
-                  {label}: {invite.claims[key] ?? "Unclaimed"}
+                  {label}: {invite.claims[key] ?? t("unclaimed")}
                 </p>
               ))}
               <button className={action} type="button" onClick={() => share("refresh")}>
-                Refresh claims
+                {t("refresh")}
               </button>
               {invite.version !== version ? (
-                <p>
-                  This link shows an earlier version. Review the claims above and assign them
-                  manually.
-                </p>
+                <p>{t("earlier")}</p>
               ) : (
                 Object.keys(invite.claims).length > 0 && (
                   <button
@@ -250,7 +246,7 @@ export function Autosave({
                     disabled={dirty || saving}
                     onClick={() => apply(invite)}
                   >
-                    Apply claims
+                    {t("apply")}
                   </button>
                 )
               )}
@@ -259,15 +255,10 @@ export function Autosave({
                 type="button"
                 disabled={dirty || saving}
                 onClick={() => {
-                  if (
-                    confirm(
-                      "Replace this link? The new link shares all current bill details. Unapplied claims will be lost.",
-                    )
-                  )
-                    share("renew");
+                  if (confirm(t("replaceConfirm"))) share("renew");
                 }}
               >
-                Replace guest link
+                {t("replace")}
               </button>
             </>
           )}

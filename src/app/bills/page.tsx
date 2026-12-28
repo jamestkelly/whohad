@@ -3,34 +3,37 @@
 import { useEffect, useState } from "react";
 import { type Account, action, Navigation, useAccount } from "../../features/account";
 import { amount, billName, reconcile } from "../../features/receipt";
+import { useLanguage } from "../../features/language";
+import { formatDate } from "../../features/messages";
 
 export default function BillsPage() {
+  const { t } = useLanguage();
   const { account, login } = useAccount();
   return (
     <main className="mx-auto max-w-2xl px-5 pb-16">
       <Navigation />
-      <h1 className="my-7 text-4xl font-semibold tracking-tight">My bills</h1>
+      <h1 className="my-7 text-4xl font-semibold tracking-tight">{t("myBills")}</h1>
       {account ? <Library key={account.user.uid} account={account} /> : login()}
     </main>
   );
 }
 
 function Library({ account: { client } }: { account: Account }) {
+  const language = useLanguage();
+  const { t, locale } = language;
   const [bills, setBills] = useState<Awaited<ReturnType<typeof client.loadHistory>>>();
   const [error, setError] = useState("");
   useEffect(() => {
     client
       .loadHistory()
       .then(setBills)
-      .catch(() => setError("Could not load bills. Check your connection and reload."));
-  }, [client]);
+      .catch(() => setError(t("loadError")));
+  }, [client, t]);
   return (
     <>
-      <p role="status">
-        {error || (!bills ? "Loading bills…" : !bills.length ? "No saved bills yet." : "")}
-      </p>
+      <p role="status">{error || (!bills ? t("loading") : !bills.length ? t("none") : "")}</p>
       {bills?.map(({ id, draft, date, version, shared }) => {
-        const result = reconcile(draft);
+        const result = reconcile(draft, language);
         return (
           <div
             key={id}
@@ -40,15 +43,17 @@ function Library({ account: { client } }: { account: Account }) {
               href={`/split?bill=${id}`}
               className="grid min-w-0 flex-1 gap-1 wrap-anywhere hover:underline"
             >
-              <strong>{billName(draft)}</strong>
+              <strong>{billName(draft, t)}</strong>
               <span className="text-sm text-muted-foreground">
-                {[draft.location, draft.date || date.toLocaleDateString()]
+                {[draft.location, formatDate(draft.date, locale) || date.toLocaleDateString(locale)]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
               <span className="font-mono text-sm tabular-nums">
                 {draft.currency ?? "AUD"}{" "}
-                {result.total !== undefined ? amount(result.total, draft.currency) : "Draft"}
+                {result.total !== undefined
+                  ? amount(result.total, draft.currency, locale)
+                  : t("draft")}
               </span>
             </a>
             <button
@@ -56,9 +61,7 @@ function Library({ account: { client } }: { account: Account }) {
               type="button"
               onClick={async () => {
                 if (
-                  !confirm(
-                    `Delete ${billName(draft)}${shared ? " and revoke its guest link" : ""}? This cannot be undone.`,
-                  )
+                  !confirm(t(shared ? "deleteShared" : "deleteBill", { name: billName(draft, t) }))
                 )
                   return;
                 try {
@@ -66,11 +69,11 @@ function Library({ account: { client } }: { account: Account }) {
                   setBills((rows) => rows?.filter((row) => row.id !== id));
                   setError("");
                 } catch {
-                  setError("Could not delete this bill. Reload and try again.");
+                  setError(t("deleteError"));
                 }
               }}
             >
-              Delete
+              {t("delete")}
             </button>
           </div>
         );
