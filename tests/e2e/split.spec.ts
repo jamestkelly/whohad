@@ -2,6 +2,34 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
 
+test("a named equal split uses the receipt currency and reconciles rounding", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/split");
+  await page.getByLabel("Bill title").fill("Friday dinner");
+  await page.getByText("Bill details", { exact: true }).tap();
+  await page.getByLabel("Location").fill("Tokyo");
+  await page.getByLabel("Description").fill("Birthday");
+  await page.getByLabel("Bill currency").selectOption("JPY");
+  await page.getByRole("button", { name: "Equally" }).tap();
+  await page.getByLabel("Number of people").fill("3");
+  await page.getByLabel("Receipt total (JPY)").fill("100.5");
+  const copy = page.getByRole("button", { name: "Copy summary" });
+  await expect(copy).toBeDisabled();
+  await page.getByLabel("Receipt total (JPY)").fill("100");
+  await copy.tap();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain("Friday dinner");
+  expect(text).toContain("Tokyo");
+  expect(text).toContain("Birthday");
+  expect(text.match(/¥\d+/g)?.slice(0, 3)).toEqual(["¥34", "¥33", "¥33"]);
+  await page.getByLabel("Bill currency").selectOption("KWD");
+  await page.getByLabel("Receipt total (KWD)").fill("1.005");
+  await expect(page.getByText(/0\.335/).first()).toBeVisible();
+});
+
 test("split and copy a receipt without a backend", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
@@ -39,6 +67,7 @@ test("split and copy a receipt without a backend", async ({ page, context }) => 
   expect(text).toContain("Alex: $19.80");
   expect(text).toContain("Jo: $6.60");
   expect(text).toContain("Total: $26.40");
+  expect(text).toContain("Squid 2 · Alex + Jo");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 

@@ -9,6 +9,10 @@ test("invite a guest, review their serving and revoke the link", async ({ page, 
   await page.getByLabel("Email").fill(`${crypto.randomUUID()}@example.com`);
   await page.getByLabel("Password").fill(crypto.randomUUID());
   await page.getByRole("button", { name: "Create account" }).tap();
+  await page.getByLabel("Bill title").fill("Friday dinner");
+  await page.getByText("Bill details", { exact: true }).tap();
+  await page.getByLabel("Description").fill("Birthday");
+  await page.getByLabel("Location").fill("Sydney");
   for (const name of ["Alex", "Sam"]) {
     const input = page.getByLabel("Name", { exact: true });
     await input.fill(name);
@@ -30,7 +34,12 @@ test("invite a guest, review their serving and revoke the link", async ({ page, 
   });
   await guest.goto(await link.inputValue());
   await guest.getByRole("button", { name: "Sam" }).tap();
-  await expect(guest.getByText(/Rice 1/)).toHaveCount(0);
+  await expect(guest.getByText("Friday dinner")).toBeVisible();
+  await expect(guest.getByText("Birthday")).toBeVisible();
+  await expect(guest.getByText(/Sydney/)).toBeVisible();
+  await expect(guest.getByText(/Rice 1/)).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Claim Rice 1" })).toHaveCount(0);
+  await expect(guest.getByText("$14.00")).toBeVisible();
   const late = await browser.newPage({
     viewport: { width: 320, height: 720 },
     colorScheme: "light",

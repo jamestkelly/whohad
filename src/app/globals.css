@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+@media print {
+  body:has(article[aria-label="Receipt"])
+    :is(main, section, div, header, fieldset, form)
+    > :not(article, article *, :has(article)) {
+    display: none;
+  }
+  body:has(article) main :has(article) {
+    display: block;
+    border: none;
+    box-shadow: none;
+  }
+}
+
 :root {
   color-scheme: light dark;
 }
