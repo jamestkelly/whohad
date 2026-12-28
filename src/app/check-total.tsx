@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { parseMoney } from "../domains/money";
 import { AmountInput } from "../ui/amount-input";
 import { AmountDialog } from "../ui/dialog";
 
 function feedback(value: string, total: string) {
   if (!value) return "Enter the total from the sample bill.";
-  if (!/^\d+([.,]\d{1,2})?$/.test(value)) return "Use up to two decimal places.";
-  const [whole, fraction = ""] = value.split(/[.,]/);
-  const amount = `${whole.replace(/^0+(?=\d)/, "")}.${fraction.padEnd(2, "0")}`;
-  return amount === total ? "Matches the sample bill." : `The sample bill totals $${total}.`;
+  const amount = parseMoney(value, "AUD");
+  if (!amount) return "Use up to two decimal places.";
+  return amount.minor === parseMoney(total, "AUD")?.minor
+    ? "Matches the sample bill."
+    : `The sample bill totals $${total}.`;
 }
 
 export function CheckTotal({ total }: { total: string }) {
