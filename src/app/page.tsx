@@ -1,4 +1,7 @@
 import { ButtonLink } from "../ui/button-link";
+import { CheckTotal } from "./check-total";
+
+const sampleTotal = "144.10";
 
 export default function Home() {
   return (
@@ -48,11 +51,12 @@ export default function Home() {
               <dd>$35.20</dd>
             </dl>
             <div className="flex justify-between text-lg leading-[1.6] font-semibold">
-              Total <span>$144.10</span>
+              Total <span>${sampleTotal}</span>
             </div>
             <small className="text-xs leading-[1.6] text-muted-foreground">
               Includes 10% Sunday surcharge
             </small>
+            <CheckTotal total={sampleTotal} />
           </div>
         </section>
       </main>
