@@ -3,6 +3,64 @@ import { expect, test } from "@playwright/test";
 test.skip(process.env.NEXT_PUBLIC_FIREBASE_EMULATORS !== "1", "Requires local Firebase emulators");
 test.use({ viewport: { width: 320, height: 720 }, hasTouch: true });
 
+test("invite a guest, review their serving and revoke the link", async ({ page, browser }) => {
+  await page.goto("/split");
+  await page.getByText("Bill history", { exact: true }).press("Enter");
+  await page.getByLabel("Email").fill(`${crypto.randomUUID()}@example.com`);
+  await page.getByLabel("Password").fill(crypto.randomUUID());
+  await page.getByRole("button", { name: "Create account" }).tap();
+  for (const name of ["Alex", "Sam"]) {
+    const input = page.getByLabel("Name", { exact: true });
+    await input.fill(name);
+    await input.press("Enter");
+  }
+  await page.getByLabel("Item name").fill("Rice");
+  await page.getByLabel("Unit price").fill("7");
+  await page.getByRole("button", { name: "Increase quantity" }).tap();
+  await page.getByRole("group", { name: "Rice 1" }).getByText("Alex").tap();
+  await page.getByLabel("Receipt total (AUD)").fill("14");
+  await page.getByRole("button", { name: "Save draft" }).tap();
+  await page.getByRole("button", { name: "Invite guests" }).tap();
+  const link = page.getByLabel("Guest link");
+  await expect(link).toBeVisible();
+  const guest = await browser.newPage({
+    viewport: { width: 320, height: 720 },
+    colorScheme: "dark",
+    hasTouch: true,
+  });
+  await guest.goto(await link.inputValue());
+  await guest.getByRole("button", { name: "Sam" }).tap();
+  await expect(guest.getByText(/Rice 1/)).toHaveCount(0);
+  const late = await browser.newPage({
+    viewport: { width: 320, height: 720 },
+    colorScheme: "light",
+  });
+  await late.goto(await link.inputValue());
+  await late.getByRole("button", { name: "Alex" }).press("Enter");
+  await guest.getByRole("button", { name: "Claim Rice 2" }).tap();
+  await expect(guest.getByText("Claimed by Sam")).toBeVisible();
+  await late.getByRole("button", { name: "Claim Rice 2" }).press("Enter");
+  await expect(late.getByText(/Could not claim/)).toBeVisible();
+  await expect(late.getByText("Claimed by Sam")).toBeVisible();
+  await late.close();
+  await expect.poll(() => guest.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole("button", { name: "Refresh claims" }).press("Enter");
+  await expect(page.getByText("Rice 2: Sam")).toBeVisible();
+  await page.getByRole("button", { name: "Revoke link" }).tap();
+  await expect(page.getByText("Link revoked.")).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText(/Link unavailable/)).toBeVisible();
+  await guest.close();
+  await page.getByRole("button", { name: "Apply claims" }).tap();
+  await expect(
+    page.getByRole("group", { name: "Rice 2" }).getByRole("button", { name: "Sam" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("group", { name: "Rice 1" }).getByRole("button", { name: "Alex" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Copy summary" })).toBeEnabled();
+});
+
 test.describe("when Google popups are blocked", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {

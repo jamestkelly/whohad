@@ -17,11 +17,15 @@ import {
   addDoc,
   collection,
   connectFirestoreEmulator,
+  doc,
+  getDoc,
   getDocs,
   getFirestore,
   query,
+  runTransaction,
   serverTimestamp,
   Timestamp,
+  updateDoc,
   where,
 } from "firebase/firestore/lite";
 import { type Draft, validDraft } from "../features/receipt";
@@ -89,9 +93,81 @@ export async function loadHistory() {
   const snapshot = await getDocs(query(bills, where("ownerId", "==", uid)));
   return snapshot.docs
     .flatMap((doc) => {
-      const { ownerId, draft, savedAt } = doc.data();
+      const { ownerId, draft, savedAt, invitationId } = doc.data();
       if (ownerId !== uid || !(savedAt instanceof Timestamp) || !validDraft(draft)) return [];
-      return [{ id: doc.id, draft, date: savedAt.toDate() }];
+      return [{ id: doc.id, draft, date: savedAt.toDate(), shared: Boolean(invitationId) }];
     })
     .sort((a, b) => b.date.getTime() - a.date.getTime());
+}
+
+function invitationRef(id: string) {
+  if (!/^[a-zA-Z0-9]{20}$/.test(id)) throw new Error("Invalid invitation");
+  return doc(db, "invitations", id);
+}
+
+export async function openInvitation(billId: string) {
+  const ref = doc(bills, billId);
+  const invitation = doc(collection(db, "invitations"));
+  const id = await runTransaction(db, async (transaction) => {
+    const bill = (await transaction.get(ref)).data();
+    if (!bill || !validDraft(bill.draft)) throw new Error("Invalid bill");
+    if (typeof bill.invitationId === "string") return bill.invitationId;
+    const { people, items, equal } = bill.draft;
+    const servings: Record<string, string> = {};
+    for (const item of items) {
+      item.units.forEach((unit, index) => {
+        if (!unit.participants.length && item.name.trim())
+          servings[`s${unit.id}`] = `${item.name.trim()} ${index + 1}`;
+      });
+    }
+    if (equal || !people.length || !Object.keys(servings).length)
+      throw new Error("Nothing to claim");
+    transaction.set(invitation, {
+      ownerId: bill.ownerId,
+      people,
+      servings,
+      claims: {},
+      createdAt: serverTimestamp(),
+      revoked: false,
+    });
+    transaction.update(ref, { invitationId: invitation.id });
+    return invitation.id;
+  });
+  return readInvitation(id);
+}
+
+export async function readInvitation(id: string) {
+  const data = (await getDoc(invitationRef(id))).data();
+  if (
+    !data ||
+    !(data.createdAt instanceof Timestamp) ||
+    typeof data.revoked !== "boolean" ||
+    !Array.isArray(data.people) ||
+    !data.people.every((name: unknown) => typeof name === "string" && name.trim()) ||
+    !data.servings ||
+    !data.claims ||
+    !Object.entries(data.servings).every(
+      ([key, label]) => /^s\d+$/.test(key) && typeof label === "string",
+    ) ||
+    !Object.entries(data.claims).every(
+      ([key, name]) => Object.hasOwn(data.servings, key) && data.people.includes(name),
+    )
+  )
+    throw new Error("Invalid invitation");
+  return {
+    id,
+    people: data.people as string[],
+    servings: data.servings as Record<string, string>,
+    claims: data.claims as Record<string, string>,
+    revoked: data.revoked,
+    expires: new Date(data.createdAt.toMillis() + 86400000),
+  };
+}
+
+export function claimServing(id: string, key: string, name: string) {
+  return updateDoc(invitationRef(id), { lastClaim: key, [`claims.${key}`]: name });
+}
+
+export function revokeInvitation(id: string) {
+  return updateDoc(invitationRef(id), { revoked: true });
 }

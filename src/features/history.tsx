@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import { TextInput } from "../ui/text-input";
 import { type Draft, validDraft } from "./receipt";
 
@@ -37,6 +37,10 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
   const [linked, setLinked] = useState(false);
   const account = signedIn ? bills : undefined;
   const [entries, setEntries] = useState<Entries>();
+  const [sharing, setSharing] = useState<{
+    billId: string;
+    invite: Awaited<ReturnType<Bills["readInvitation"]>>;
+  }>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const panel = useRef<HTMLDetailsElement>(null);
@@ -223,6 +227,7 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
                     await account.logout();
                     setSignedIn(false);
                     setEntries(undefined);
+                    setSharing(undefined);
                     setEmail("");
                     setSaved("");
                     restore();
@@ -265,24 +270,163 @@ export function History({ draft, restore }: { draft: Draft; restore: (draft?: Dr
               </button>
             )}
             {entries?.length === 0 && <p>No saved bills yet.</p>}
-            {entries?.map((entry) => (
-              <button
-                type="button"
-                key={entry.id}
-                className="min-h-11 border-t border-border py-2 text-left wrap-anywhere"
-                onClick={() => {
-                  if (!replace()) return;
-                  restore(entry.draft);
-                  setSaved(snapshot(entry.draft));
-                  setMessage("");
-                }}
-              >
-                {entry.draft.items[0].name.trim() || "Untitled bill"}
-                <span className="block text-sm text-muted-foreground">
-                  {entry.date.toLocaleString()}
-                </span>
-              </button>
-            ))}
+            {entries?.map((entry) => {
+              const invite = sharing?.billId === entry.id ? sharing.invite : undefined;
+              const canInvite =
+                !entry.draft.equal &&
+                entry.draft.people.length > 0 &&
+                entry.draft.items.some(
+                  (item) =>
+                    item.name.trim() && item.units.some((unit) => !unit.participants.length),
+                );
+              return (
+                <Fragment key={entry.id}>
+                  <button
+                    type="button"
+                    className="min-h-11 border-t border-border py-2 text-left wrap-anywhere"
+                    onClick={() => {
+                      if (!replace()) return;
+                      restore(entry.draft);
+                      setSaved(snapshot(entry.draft));
+                      setMessage("");
+                    }}
+                  >
+                    {entry.draft.items[0].name.trim() || "Untitled bill"}
+                    <span className="block text-sm text-muted-foreground">
+                      {entry.date.toLocaleString()}
+                    </span>
+                  </button>
+                  {canInvite && !invite && (
+                    <>
+                      <p className="text-sm text-muted-foreground">
+                        Anyone with the link can see names and claim unassigned servings as any
+                        participant for 24 hours.
+                      </p>
+                      <button
+                        type="button"
+                        className={action}
+                        onClick={() =>
+                          run(async () => {
+                            const invite = await account.openInvitation(entry.id);
+                            setSharing({ billId: entry.id, invite });
+                            setEntries(
+                              entries.map((row) =>
+                                row === entry ? { ...row, shared: true } : row,
+                              ),
+                            );
+                          }, "Could not open invitation. Try again.")
+                        }
+                      >
+                        {entry.shared ? "Review claims" : "Invite guests"}
+                      </button>
+                    </>
+                  )}
+                  {invite && (
+                    <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+                      {invite.revoked ? (
+                        <p>Link revoked.</p>
+                      ) : invite.expires.getTime() <= Date.now() ? (
+                        <p>Link expired.</p>
+                      ) : (
+                        <>
+                          <label>
+                            Guest link
+                            <input
+                              className="mt-1 h-11 w-full rounded-lg border border-border px-3"
+                              readOnly
+                              onFocus={(event) => event.target.select()}
+                              value={`${location.origin}/claim#${invite.id}`}
+                            />
+                          </label>
+                          <p>
+                            Expires {invite.expires.toLocaleString()}. Anyone with the link can
+                            claim as any participant.
+                          </p>
+                          <button
+                            className={action}
+                            type="button"
+                            onClick={() =>
+                              run(async () => {
+                                await navigator.clipboard.writeText(
+                                  `${location.origin}/claim#${invite.id}`,
+                                );
+                                setMessage("Link copied.");
+                              }, "Select the guest link and copy it manually.")
+                            }
+                          >
+                            Copy link
+                          </button>
+                          <button
+                            className={action}
+                            type="button"
+                            onClick={() =>
+                              run(async () => {
+                                await account.revokeInvitation(invite.id);
+                                setSharing({
+                                  billId: entry.id,
+                                  invite: await account.readInvitation(invite.id),
+                                });
+                              }, "Could not confirm revocation. Refresh claims.")
+                            }
+                          >
+                            Revoke link
+                          </button>
+                        </>
+                      )}
+                      {Object.entries(invite.servings).map(([key, label]) => (
+                        <p key={key}>
+                          {label}: {invite.claims[key] ?? "Unclaimed"}
+                        </p>
+                      ))}
+                      <button
+                        className={action}
+                        type="button"
+                        onClick={() =>
+                          run(async () => {
+                            setSharing({
+                              billId: entry.id,
+                              invite: await account.readInvitation(invite.id),
+                            });
+                          }, "Could not refresh claims.")
+                        }
+                      >
+                        Refresh claims
+                      </button>
+                      {Object.keys(invite.claims).length > 0 && (
+                        <>
+                          <p>
+                            Open this saved bill with the claims shown above. Save a new draft to
+                            keep them.
+                          </p>
+                          <button
+                            type="button"
+                            className={action}
+                            onClick={() => {
+                              if (!replace()) return;
+                              const items = entry.draft.items.map((item) => ({
+                                ...item,
+                                units: item.units.map((unit) => {
+                                  const name = invite.claims[`s${unit.id}`];
+                                  return !unit.participants.length &&
+                                    entry.draft.people.includes(name)
+                                    ? { ...unit, participants: [name] }
+                                    : unit;
+                                }),
+                              }));
+                              restore({ ...entry.draft, items });
+                              setSaved(snapshot(entry.draft));
+                              setMessage("Claims applied. Save a new draft to keep them.");
+                            }}
+                          >
+                            Apply claims
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </Fragment>
+              );
+            })}
           </>
         ) : bills ? (
           <form

@@ -10,6 +10,12 @@ To keep a private copy, open **Bill history**, sign in with Google or email and 
 
 If your browser blocks the Google pop-up, choose **Continue in this tab**. WhoHad temporarily stores your draft in that tab and restores it when you return. Save the draft after signing in to keep it in history.
 
+### Invite guests
+
+Add people and named items, leave the servings guests will claim unassigned and turn off equal splitting. Save a draft, select **Invite guests** beside that copy and share the link privately. Anyone with it can see participant names, available servings and claims, and can claim as any participant without signing in. The first claim for a serving wins.
+
+Select **Refresh claims** to see changes. **Revoke link** stops new claims and guest access immediately. Links expire after 24 hours. **Apply claims** opens the saved bill with the reviewed claims in your editor. Correct any mistakes and save a new draft to keep the changes or issue a fresh link.
+
 For local development with synthetic accounts, see [Firebase emulators](CONTRIBUTING.md#firebase-emulators).
 
 WhoHad calculates amounts; participants settle up separately.

@@ -1,13 +1,42 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /bills/{billId} {
-      function isOwner(ownerId) {
-        return request.auth != null
-          && request.auth.token.firebase.sign_in_provider != 'anonymous'
-          && request.auth.uid == ownerId;
+    function isOwner(ownerId) {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.uid == ownerId;
+    }
+
+    match /invitations/{id} {
+      function active() {
+        return resource.data.revoked == false
+          && request.time < resource.data.createdAt + duration.value(24, 'h');
+      }
+      function newClaim() {
+        let next = request.resource.data;
+        let key = next.lastClaim;
+        let changes = next.claims.diff(resource.data.claims);
+        return next.diff(resource.data).affectedKeys().hasOnly(['claims', 'lastClaim'])
+          && key in resource.data.servings
+          && changes.addedKeys().hasAll([key])
+          && changes.affectedKeys().hasOnly([key])
+          && next.claims[key] in resource.data.people;
       }
 
+      allow create: if isOwner(request.resource.data.ownerId)
+        && request.resource.data.createdAt <= request.time
+        && request.resource.data.revoked == false
+        && request.resource.data.claims == {}
+        && request.resource.data.people is list
+        && request.resource.data.servings is map;
+      allow get: if active() || isOwner(resource.data.ownerId);
+      allow update: if (isOwner(resource.data.ownerId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked'])
+          && request.resource.data.revoked == true)
+        || (active() && newClaim());
+    }
+
+    match /bills/{billId} {
       allow create: if isOwner(request.resource.data.ownerId);
       allow read, delete: if isOwner(resource.data.ownerId);
       allow update: if isOwner(resource.data.ownerId)
