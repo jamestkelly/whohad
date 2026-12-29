@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  async headers() {
+    return ["/account", "/bills", "/split", "/claim"].map((source) => ({
+      source,
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    }));
+  },
   async rewrites() {
     const project = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
     if (!project || process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1") return [];

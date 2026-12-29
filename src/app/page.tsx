@@ -60,7 +60,7 @@ export default function Home() {
             </div>
           </section>
         </main>
-        <footer className="flex flex-wrap gap-5 border-t border-border py-3 text-sm [&_a]:py-3 [&_a:hover]:underline">
+        <footer className="flex flex-wrap gap-5 border-t border-border py-3 text-sm [&_a]:min-w-11 [&_a]:py-3 [&_a:hover]:underline">
           <a href="/account">{t("account")}</a>
           <a href="/bills">{t("myBills")}</a>
         </footer>

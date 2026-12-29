@@ -18,7 +18,13 @@
 
 :root {
   color-scheme: light dark;
+  --logo-invert: 0;
   --script-font: sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --logo-invert: 1;
+  }
 }
 
 :lang(ja) {

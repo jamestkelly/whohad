@@ -126,6 +126,9 @@ export function Preferences() {
 function applyTheme() {
   try {
     const value = localStorage.getItem("whohad:theme");
+    if (value === "light" || value === "dark")
+      document.documentElement.style.setProperty("--logo-invert", value === "dark" ? "1" : "0");
+    else document.documentElement.style.removeProperty("--logo-invert");
     document.documentElement.style.colorScheme =
       value === "dark" || value === "light" ? value : "light dark";
   } catch {}

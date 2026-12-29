@@ -6,6 +6,10 @@ import "./globals.css";
 import { Theme } from "../features/language";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://whohad.vercel.app"),
+  openGraph: { type: "website", siteName: "WhoHad" },
+  twitter: { card: "summary_large_image" },
+  referrer: "no-referrer",
   title: "WhoHad | Split the bill",
   description: "Split restaurant bills by item or evenly, including shared dishes and surcharges.",
 };
