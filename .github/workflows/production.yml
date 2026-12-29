@@ -1,0 +1,25 @@
+name: Production smoke check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * *"
+
+permissions: {}
+
+jobs:
+  public-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify public pages and same-origin authentication helpers
+        shell: bash
+        run: |
+          for path in / /split /account /bills /claim /__/auth/handler /__/auth/iframe /__/auth/handler.js /__/auth/iframe.js /__/auth/experiments.js; do
+            echo "Checking $path"
+            response=$(curl --silent --show-error --max-time 12 --retry 1 -o "$RUNNER_TEMP/response" -w '%{http_code} %{content_type}' "https://whohad.vercel.app$path")
+            case "$path" in
+              *.js) [[ "$response" == "200 "*javascript* ]] ;;
+              /__/auth/*) [[ "$response" == "200 text/html"* ]] ;;
+              *) [[ "$response" == "200 text/html"* ]] && grep -q 'WhoHad' "$RUNNER_TEMP/response" || exit 1 ;;
+            esac
+          done

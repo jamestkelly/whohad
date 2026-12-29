@@ -22,7 +22,9 @@ Save a draft, select **Invite guests** beside that copy and share the link priva
 
 Select **Refresh claims** to see changes. **Revoke link** stops new claims and guest access immediately. Links expire after 24 hours. **Apply claims** adds reviewed claims to the matching bill version. Edits stay private until you choose **Replace guest link**. Review outstanding claims before replacing a link.
 
-For local development with synthetic accounts, see [Firebase emulators](CONTRIBUTING.md#firebase-emulators).
+Revoking a link or deleting a bill stops guest access. Shared snapshots and claims remain stored even after account deletion. Avoid sensitive details. Keep your own receipt or summary; production recovery is unverified.
+
+See [launch checks and outstanding risks](docs/launch.md) and [local Firebase emulators](CONTRIBUTING.md#firebase-emulators).
 
 WhoHad calculates amounts; participants settle up separately.
 

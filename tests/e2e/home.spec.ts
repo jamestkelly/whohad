@@ -2,6 +2,37 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 320, height: 720 }, hasTouch: true });
 
+test("public previews use generic artwork and private routes opt out of indexing", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    /^https:\/\/whohad\.vercel\.app\/opengraph-image/,
+  );
+  for (const path of ["/account", "/bills", "/split?bill=test", "/claim"]) {
+    const response = await request.get(path);
+    expect(response.headers()["x-robots-tag"]).toContain("noindex");
+  }
+});
+
+test("short translated navigation links keep a full touch target", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox").tap();
+  await page.getByRole("option", { name: "한국어" }).tap();
+  for (const path of ["/", "/account", "/bills", "/split"]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", "ko");
+    const small = await page
+      .locator("header a, footer a")
+      .evaluateAll((links) =>
+        links.filter((el) => el.getBoundingClientRect().width < 44).map((el) => el.textContent),
+      );
+    expect(small).toEqual([]);
+  }
+});
+
 test("keyboard selection scrolls to the last currency", async ({ page }) => {
   await page.goto("/split");
   const trigger = page.getByRole("combobox", { name: "Bill currency" });
