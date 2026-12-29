@@ -21,6 +21,7 @@
   "currency": "Bill currency",
   "split": "Split a bill",
   "title": "Bill title",
+  "rename": "Rename",
   "untitled": "Untitled bill",
   "details": "Bill details",
   "location": "Location",

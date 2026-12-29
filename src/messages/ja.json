@@ -21,6 +21,7 @@
   "currency": "会計の通貨",
   "split": "割り勘する",
   "title": "会計のタイトル",
+  "rename": "タイトルを変更",
   "untitled": "無題の会計",
   "details": "会計の詳細",
   "location": "場所",

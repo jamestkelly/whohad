@@ -37,15 +37,13 @@ function Library({ account: { client } }: { account: Account }) {
       <p role="status">{error || (!bills ? t("loading") : !bills.length ? t("none") : "")}</p>
       {bills?.map(({ id, draft, date, version, shared }) => {
         const result = reconcile(draft, language);
+        const href = `/split?bill=${id}`;
         return (
           <div
             key={id}
             className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-4"
           >
-            <a
-              href={`/split?bill=${id}`}
-              className="grid min-w-0 flex-1 gap-1 wrap-anywhere hover:underline"
-            >
+            <a href={href} className="grid min-w-36 flex-1 gap-1 wrap-anywhere hover:underline">
               <strong>{billName(draft, t)}</strong>
               <span className="text-sm text-muted-foreground">
                 {[draft.location, formatDate(draft.date, locale) || date.toLocaleDateString(locale)]
@@ -59,25 +57,35 @@ function Library({ account: { client } }: { account: Account }) {
                   : t("draft")}
               </span>
             </a>
-            <button
-              className={action}
-              type="button"
-              onClick={async () => {
-                if (
-                  !confirm(t(shared ? "deleteShared" : "deleteBill", { name: billName(draft, t) }))
-                )
-                  return;
-                try {
-                  await client.deleteBill(id, version);
-                  setBills((rows) => rows?.filter((row) => row.id !== id));
-                  setError("");
-                } catch {
-                  setError(t("deleteError"));
-                }
-              }}
-            >
-              {t("delete")}
-            </button>
+            <div className="ml-auto flex items-center gap-4">
+              <a
+                href={`${href}#bill-title`}
+                className="py-3 text-sm font-medium underline underline-offset-4"
+              >
+                {t("rename")}
+              </a>
+              <button
+                className={action}
+                type="button"
+                onClick={async () => {
+                  if (
+                    !confirm(
+                      t(shared ? "deleteShared" : "deleteBill", { name: billName(draft, t) }),
+                    )
+                  )
+                    return;
+                  try {
+                    await client.deleteBill(id, version);
+                    setBills((rows) => rows?.filter((row) => row.id !== id));
+                    setError("");
+                  } catch {
+                    setError(t("deleteError"));
+                  }
+                }}
+              >
+                {t("delete")}
+              </button>
+            </div>
           </div>
         );
       })}
