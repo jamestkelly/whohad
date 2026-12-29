@@ -1,5 +1,9 @@
 {
   "language": "Language",
+  "date": "Date",
+  "description": "Description",
+  "total": "Total",
+  "emulator": "Local emulator · Use test accounts and synthetic bills only.",
   "device": "On this device",
   "theme": "Appearance",
   "system": "System",

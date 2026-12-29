@@ -1,5 +1,9 @@
 {
   "language": "Langue",
+  "date": "Date",
+  "description": "Description",
+  "total": "Total",
+  "emulator": "Émulateur local · Utilisez uniquement des comptes de test et des notes fictives.",
   "device": "Sur cet appareil",
   "theme": "Apparence",
   "system": "Système",

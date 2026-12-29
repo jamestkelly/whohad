@@ -183,7 +183,7 @@ export function reconcile(draft: Draft, { locale, t } = languages.en): Result {
             `${t("surcharge")} (${rate}%): ${format(fees)}`,
           ]
         : []),
-      `Total: ${format(total.minor)}`,
+      `${t("total")}: ${format(total.minor)}`,
     ].join("\n");
     return { ...totals, rows, summary, rounding };
   } catch (error) {

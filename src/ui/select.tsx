@@ -17,7 +17,7 @@ export function Select({
 }: {
   label: string;
   value: string;
-  items: { value: string; label: string }[];
+  items: { value: string; label: string; lang?: string }[];
   onChange: (value: string) => void;
   className: string;
 }) {
@@ -45,6 +45,7 @@ export function Select({
           {items.map((item) => (
             <SelectItem
               key={item.value}
+              lang={item.lang}
               value={item.value}
               className="flex min-h-11 cursor-pointer items-center justify-between rounded-md px-3 outline-none select-none data-highlighted:bg-foreground/10"
             >

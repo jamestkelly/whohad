@@ -18,6 +18,26 @@
 
 :root {
   color-scheme: light dark;
+  --script-font: sans-serif;
+}
+
+:lang(ja) {
+  --script-font: "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif;
+}
+:lang(ko) {
+  --script-font: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif;
+}
+:lang(zh-CN) {
+  --script-font: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+:lang(zh-TW) {
+  --script-font: "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif;
+}
+:is(h1, [role="option"]):is(:lang(ko), :lang(ja), :lang(zh)) {
+  font-family: var(--font-geist-sans), var(--script-font);
+  letter-spacing: normal;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
 @theme {
@@ -31,6 +51,6 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), sans-serif;
+  --font-sans: var(--font-geist-sans), var(--script-font);
   --font-mono: var(--font-geist-mono), monospace;
 }

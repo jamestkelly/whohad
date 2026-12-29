@@ -162,9 +162,7 @@ function Login({ client, draft }: { client: Bills; draft?: Draft }) {
       }}
     >
       <fieldset disabled={busy} className="grid min-w-0 gap-3 text-sm">
-        {process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" && (
-          <p>Local emulator · Use test accounts and synthetic bills only.</p>
-        )}
+        {process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1" && <p>{t("emulator")}</p>}
         <p>{t("loginNotice")}</p>
         <p role="status" className="empty:hidden">
           {busy ? t("working") : message && t(message)}

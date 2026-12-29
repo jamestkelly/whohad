@@ -80,7 +80,7 @@ export function Ticket({ draft }: { draft: Draft }) {
           </p>
         )}
         <div className="flex flex-wrap justify-between gap-2 text-lg font-semibold">
-          Total
+          {t("total")}
           <span className="font-mono tabular-nums">
             {result.total === undefined ? draft.receipt || "—" : format(result.total)}
           </span>

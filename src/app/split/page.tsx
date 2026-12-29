@@ -203,7 +203,7 @@ function Editor({
           <div className="grid min-w-0 gap-4 py-3 sm:grid-cols-2">
             <TextInput label={t("location")} value={location} onValueChange={setLocation} />
             <label className="grid gap-2 text-sm font-medium">
-              Date
+              {t("date")}
               <input
                 className="h-12 min-w-0 rounded-lg border border-muted-foreground bg-background px-3"
                 type="date"
@@ -212,7 +212,7 @@ function Editor({
               />
             </label>
             <label className="grid gap-2 text-sm font-medium sm:col-span-2">
-              Description
+              {t("description")}
               <textarea
                 maxLength={500}
                 className="rounded-lg border border-muted-foreground bg-background p-3"
@@ -424,7 +424,7 @@ function Editor({
                 <dd>{dollars(result.subtotal)}</dd>
                 <dt>{t("surcharge")}</dt>
                 <dd>{dollars(result.total - result.subtotal)}</dd>
-                <dt className="font-semibold">Total</dt>
+                <dt className="font-semibold">{t("total")}</dt>
                 <dd className="font-semibold">{dollars(result.total)}</dd>
               </dl>
             )}

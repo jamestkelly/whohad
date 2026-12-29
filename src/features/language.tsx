@@ -6,10 +6,16 @@ import { languages } from "./messages";
 import { Select } from "../ui/select";
 
 export const currencies = Object.keys(precision).map((value) => ({ value, label: value }));
+const options = Object.values(languages).map(({ key, label }) => ({
+  value: key,
+  label,
+  lang: key,
+}));
 
 function current() {
   try {
-    return localStorage.getItem("whohad:language") === "fr" ? languages.fr : languages.en;
+    const saved = localStorage.getItem("whohad:language");
+    return Object.values(languages).find(({ key }) => key === saved) ?? languages.en;
   } catch {
     return languages.en;
   }
@@ -36,10 +42,7 @@ export function Language() {
       <Select
         label={t("language")}
         className="w-29"
-        items={[
-          { value: "en", label: "English" },
-          { value: "fr", label: "Français" },
-        ]}
+        items={options}
         value={key}
         onChange={(value) => {
           try {

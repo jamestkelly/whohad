@@ -10,7 +10,7 @@ Sign in with Google or email and password to autosave bills. If you already star
 
 You stay signed in on this device. Use **Account** to sign out, edit your display name or link Google to an existing password account.
 
-Choose English or French from the language menu. **Account** also lets guests set appearance and the default currency for new bills. These preferences stay in the current browser. Switching language changes how receipts display amounts and dates, while preserving names, prices and the bill currency.
+Choose English, French, Korean, Japanese, Simplified Chinese or Traditional Chinese from the language menu. **Account** also lets guests set appearance and the default currency for new bills. These preferences stay in the current browser. Switching language changes how receipts display amounts and dates, while preserving names, prices and the bill currency.
 
 If your browser blocks the Google pop-up, choose **Continue in this tab**. WhoHad temporarily stores your draft in that tab and restores it when you return. Save the draft after signing in to keep it in history.
 
