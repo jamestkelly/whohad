@@ -21,6 +21,7 @@
   "currency": "Devise",
   "split": "Partager une note",
   "title": "Titre de la note",
+  "rename": "Renommer",
   "untitled": "Note sans titre",
   "details": "Détails de la note",
   "location": "Lieu",

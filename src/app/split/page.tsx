@@ -84,6 +84,14 @@ function Editor({
   const source = initial?.draft;
   const [guest, setGuest] = useState(false);
   const [title, setTitle] = useState(source?.title ?? "");
+  const titleInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (initial && window.location.hash === "#bill-title") {
+      titleInput.current?.focus();
+      titleInput.current?.select();
+      history.replaceState(history.state, "", window.location.pathname + window.location.search);
+    }
+  }, [initial]);
   const [location, setLocation] = useState(source?.location ?? "");
   const [description, setDescription] = useState(source?.description ?? "");
   const [date, setDate] = useState(source?.date ?? new Date().toLocaleDateString("sv-SE"));
@@ -190,9 +198,13 @@ function Editor({
       </Header>
       <main className="mx-auto box-content max-w-[66rem] px-5 pb-16 sm:px-10 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2">
         <h1 className="sr-only">{t("split")}</h1>
+        <label htmlFor="bill-title" className="mt-6 mb-2 block text-sm font-medium">
+          {t("title")}
+        </label>
         <input
-          aria-label={t("title")}
-          className="mt-6 min-h-12 w-full min-w-0 bg-transparent text-3xl font-semibold tracking-tight placeholder:text-muted-foreground sm:text-4xl"
+          id="bill-title"
+          ref={titleInput}
+          className="min-h-12 w-full min-w-0 rounded-lg border border-muted-foreground bg-background px-3 py-2 text-xl font-semibold tracking-tight placeholder:text-muted-foreground focus:outline-2 focus:outline-offset-2 sm:text-2xl"
           maxLength={100}
           placeholder={t("untitled")}
           value={title}

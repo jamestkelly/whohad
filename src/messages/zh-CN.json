@@ -21,6 +21,7 @@
   "currency": "账单货币",
   "split": "分摊账单",
   "title": "账单标题",
+  "rename": "重命名",
   "untitled": "未命名账单",
   "details": "账单详情",
   "location": "地点",

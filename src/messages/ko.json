@@ -21,6 +21,7 @@
   "currency": "계산서 통화",
   "split": "정산하기",
   "title": "계산서 제목",
+  "rename": "제목 변경",
   "untitled": "제목 없는 계산서",
   "details": "계산서 정보",
   "location": "장소",
