@@ -7,6 +7,40 @@ async function choose(page: Page, name: string, option: string) {
 
 test.use({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
 
+for (const [label, lang, total, copy] of [
+  ["한국어", "ko", "합계", "요약 복사"],
+  ["日本語", "ja", "合計", "明細をコピー"],
+  ["简体中文", "zh-CN", "合计", "复制明细"],
+  ["繁體中文", "zh-TW", "合計", "複製明細"],
+]) {
+  test(`${label} keeps bill data, translates the receipt and survives navigation`, async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/split");
+    await page.getByLabel("Bill title").fill("Lunch · 午餐");
+    await choose(page, "Bill currency", "JPY");
+    await page.getByRole("button", { name: "Equally" }).tap();
+    await page.getByLabel("Number of people").fill("2");
+    await page.getByLabel("Receipt total (JPY)").fill("501");
+    await choose(page, "Language", label);
+    await expect(page.locator("article")).toContainText("Lunch · 午餐");
+    await expect(page.locator("article")).toContainText(total);
+    await page.getByRole("button", { name: copy }).tap();
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text).toContain("WhoHad · JPY");
+    expect(text).toContain(`${total}:`);
+    expect(text).toMatch(/251[\s\S]*250/);
+    for (const path of ["/split", "/", "/account", "/bills", "/claim"]) {
+      if (path !== "/split") await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await expect(page.getByRole("combobox").first()).toHaveText(label);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    }
+  });
+}
+
 test("disclosures line up with dropdown arrows and toggle by keyboard and touch", async ({
   page,
 }) => {

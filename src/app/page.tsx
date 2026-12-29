@@ -53,7 +53,7 @@ export default function Home() {
                 <dd>{format(3520)}</dd>
               </dl>
               <div className="flex justify-between text-lg leading-[1.6] font-semibold">
-                Total <span>{format(sampleTotal)}</span>
+                {t("total")} <span>{format(sampleTotal)}</span>
               </div>
               <small className="text-xs leading-[1.6] text-muted-foreground">{t("sunday")}</small>
               <CheckTotal total={sampleTotal} />
